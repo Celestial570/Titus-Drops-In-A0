@@ -1,0 +1,177 @@
+{
+ "about": "The traitor legions Space Marine 2 ships colours, insignia and armour decals for, read from the player's own game. A warband (artifacts.legions) paints its warriors in these: primary/secondary = armour colours through SM2's _cc colour masks (red = primary, blue = secondary), as the chapter skins are; insignia = the SM2 UI icon; decal = SM2's shoulder decal. paint native = the warband's own SM2 models already wear it (the Thousand Sons); paint = repainted. Only the Thousand Sons are in use; the rest wait for the Chaos Undivided warband.",
+ "columns": [
+  "id",
+  "name",
+  "god",
+  "primary",
+  "secondary",
+  "insignia",
+  "decal",
+  "paint"
+ ],
+ "rows": [
+  {
+   "id": "THOUSAND_SONS",
+   "name": "Thousand Sons",
+   "god": "Tzeentch",
+   "primary": [
+    22,
+    92,
+    140
+   ],
+   "secondary": [
+    200,
+    160,
+    80
+   ],
+   "insignia": "textures/ui/codex/faction_icons/codex_icon_thousand_sons",
+   "decal": "none",
+   "paint": "native"
+  },
+  {
+   "id": "BLACK_LEGION",
+   "name": "Black Legion",
+   "god": "Undivided",
+   "primary": [
+    18,
+    18,
+    20
+   ],
+   "secondary": [
+    190,
+    150,
+    70
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_black_legion",
+   "decal": "d_rpd_chaos_black_legion",
+   "paint": "paint"
+  },
+  {
+   "id": "WORD_BEARERS",
+   "name": "Word Bearers",
+   "god": "Undivided",
+   "primary": [
+    96,
+    22,
+    26
+   ],
+   "secondary": [
+    30,
+    30,
+    32
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_chaos_word_bearers",
+   "decal": "d_lpd_chaos_word_bearers",
+   "paint": "paint"
+  },
+  {
+   "id": "IRON_WARRIORS",
+   "name": "Iron Warriors",
+   "god": "Undivided",
+   "primary": [
+    120,
+    122,
+    126
+   ],
+   "secondary": [
+    200,
+    160,
+    40
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_iron_warriors",
+   "decal": "d_lpd_chaos_iron_warriors_hazard_stripes",
+   "paint": "paint"
+  },
+  {
+   "id": "EMPERORS_CHILDREN",
+   "name": "Emperor's Children",
+   "god": "Slaanesh",
+   "primary": [
+    120,
+    40,
+    110
+   ],
+   "secondary": [
+    200,
+    160,
+    80
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_chaos_emperors_children",
+   "decal": "d_lpd_chaos_emperors_children",
+   "paint": "paint"
+  },
+  {
+   "id": "WORLD_EATERS",
+   "name": "World Eaters",
+   "god": "Khorne",
+   "primary": [
+    130,
+    20,
+    20
+   ],
+   "secondary": [
+    180,
+    140,
+    60
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_world_eaters",
+   "decal": "d_rpd_chaos_world_eaters",
+   "paint": "paint"
+  },
+  {
+   "id": "NIGHT_LORDS",
+   "name": "Night Lords",
+   "god": "Undivided",
+   "primary": [
+    24,
+    30,
+    66
+   ],
+   "secondary": [
+    170,
+    160,
+    140
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_night_lords",
+   "decal": "d_rpd_chaos_night_lords",
+   "paint": "paint"
+  },
+  {
+   "id": "ALPHA_LEGION",
+   "name": "Alpha Legion",
+   "god": "Undivided",
+   "primary": [
+    30,
+    80,
+    90
+   ],
+   "secondary": [
+    160,
+    170,
+    180
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_alpha_legion",
+   "decal": "d_rpd_chaos_alpha_legion",
+   "paint": "paint"
+  },
+  {
+   "id": "DEATH_GUARD",
+   "name": "Death Guard",
+   "god": "Nurgle",
+   "primary": [
+    110,
+    116,
+    70
+   ],
+   "secondary": [
+    150,
+    120,
+    60
+   ],
+   "insignia": "textures/ui/decals_icons/lpd_death_guard",
+   "decal": "d_rpd_chaos_death_guard",
+   "paint": "paint"
+  }
+ ]
+}

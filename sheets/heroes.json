@@ -1,0 +1,227 @@
+{
+  "about": "Dawn of War II hero allies (src/Dow2Heroes.cs), called from the Vox Relay: skeleton = the DoW II unit's base model; wargear = models always worn ('|'); stanceFrom = which slot's skill sets the animation stance; height in metres; primary..special = default heroSkills ids; options = extra loadout choices (slot:skill, '|'); arrival = pod, pod_big or teleport; ai = support, heavy, leader, caster or brawler; aura = none or commander; portrait = a DoW II UI texture.",
+  "columns": [
+    "id",
+    "name",
+    "subtitle",
+    "group",
+    "skeleton",
+    "wargear",
+    "stanceFrom",
+    "height",
+    "health",
+    "regen",
+    "damage",
+    "armor",
+    "moveSpeed",
+    "teamPrimary",
+    "teamSecondary",
+    "teamTrim",
+    "primary",
+    "secondary",
+    "utility",
+    "special",
+    "options",
+    "arrival",
+    "ai",
+    "aura",
+    "portrait"
+  ],
+  "rows": [
+    {
+      "id": "MARTELLUS",
+      "name": "Techmarine Martellus",
+      "subtitle": "Blood Ravens Techmarine",
+      "group": "Blood Ravens",
+      "skeleton": "art/race_marine/troops/space_marine/space_marine.model",
+      "wargear": "art/race_marine/troops_wargear/armour/techmarine/tech_marine.model",
+      "stanceFrom": "primary",
+      "height": 2.15,
+      "health": 200,
+      "regen": 1.4,
+      "damage": 12,
+      "armor": 25,
+      "moveSpeed": 6.6,
+      "teamPrimary": [
+        0.55,
+        0.07,
+        0.05
+      ],
+      "teamSecondary": [
+        0.78,
+        0.72,
+        0.58
+      ],
+      "teamTrim": [
+        0.74,
+        0.74,
+        0.76
+      ],
+      "primary": "MARTELLUS_PLASMA",
+      "secondary": "MARTELLUS_AXE",
+      "utility": "MARTELLUS_TURRET_BOLTER",
+      "special": "MARTELLUS_REPAIR",
+      "options": "primary:MARTELLUS_BOLTER|utility:MARTELLUS_TURRET_LAS",
+      "arrival": "pod",
+      "ai": "support",
+      "aura": "none",
+      "portrait": "ui/textures/space_marines/icon_squads/sm_tech_marine_hero.dds"
+    },
+    {
+      "id": "AVITUS",
+      "name": "Sergeant Avitus",
+      "subtitle": "Blood Ravens Devastator",
+      "group": "Blood Ravens",
+      "skeleton": "art/race_marine/troops/space_marine/space_marine.model",
+      "wargear": "art/race_marine/troops_wargear/heads/avitus/avitus_head.model|art/race_marine/troops_wargear/armour/power_armour_common/power_armour_common.model",
+      "stanceFrom": "primary",
+      "height": 2.15,
+      "health": 230,
+      "regen": 1.4,
+      "damage": 13,
+      "armor": 25,
+      "moveSpeed": 5.8,
+      "teamPrimary": [
+        0.46,
+        0.045,
+        0.035
+      ],
+      "teamSecondary": [
+        0.78,
+        0.72,
+        0.58
+      ],
+      "teamTrim": [
+        0.74,
+        0.74,
+        0.76
+      ],
+      "primary": "AVITUS_HEAVY_BOLTER",
+      "secondary": "AVITUS_BASH",
+      "utility": "AVITUS_BRACE",
+      "special": "AVITUS_KRAK",
+      "options": "primary:AVITUS_PLASMA_CANNON|primary:AVITUS_MISSILE|primary:AVITUS_LASCANNON",
+      "arrival": "pod",
+      "ai": "heavy",
+      "aura": "none",
+      "portrait": "ui/textures/space_marines/icon_squads/sm_devastator_marine_avitus.dds"
+    },
+    {
+      "id": "DIOMEDES",
+      "name": "Captain Diomedes",
+      "subtitle": "Blood Ravens Captain",
+      "group": "Blood Ravens",
+      "skeleton": "art/race_marine/troops/space_marine/space_marine.model",
+      "wargear": "art/race_marine/troops_wargear/armour/power_armour_commander/power_armour_commander.model|art/race_marine/troops_wargear/heads/force_commander/force_commander_head.model|art/race_marine/troops_wargear/accessories/force_commander_jumppack/force_commander_jumppack.model",
+      "stanceFrom": "secondary",
+      "height": 2.2,
+      "health": 270,
+      "regen": 1.6,
+      "damage": 14,
+      "armor": 30,
+      "moveSpeed": 7.0,
+      "teamPrimary": [
+        0.46,
+        0.045,
+        0.035
+      ],
+      "teamSecondary": [
+        0.78,
+        0.72,
+        0.58
+      ],
+      "teamTrim": [
+        0.74,
+        0.74,
+        0.76
+      ],
+      "primary": "DIOMEDES_PISTOL",
+      "secondary": "DIOMEDES_SWORD_SHIELD",
+      "utility": "DIOMEDES_JUMP",
+      "special": "DIOMEDES_RALLY",
+      "options": "primary:DIOMEDES_COMING_DOOM|secondary:DIOMEDES_HAMMER|secondary:DIOMEDES_FIST|secondary:DIOMEDES_BLACKMANE",
+      "arrival": "pod",
+      "ai": "leader",
+      "aura": "none",
+      "portrait": "ui/textures/space_marines/icon_squads/sm_force_commander_hero.dds"
+    },
+    {
+      "id": "ORION",
+      "name": "Librarian Jonah Orion",
+      "subtitle": "Blood Ravens Librarian",
+      "group": "Blood Ravens",
+      "skeleton": "art/race_marine/troops/librarian/librarian.model",
+      "wargear": "art/race_marine/troops_wargear/armour/librarian/librarian.model|art/race_marine/troops_wargear/heads/librarian/librarian_head.model",
+      "stanceFrom": "secondary",
+      "height": 2.15,
+      "health": 190,
+      "regen": 1.4,
+      "damage": 14,
+      "armor": 20,
+      "moveSpeed": 6.8,
+      "teamPrimary": [
+        0.46,
+        0.045,
+        0.035
+      ],
+      "teamSecondary": [
+        0.2,
+        0.32,
+        0.72
+      ],
+      "teamTrim": [
+        0.74,
+        0.74,
+        0.76
+      ],
+      "primary": "ORION_SMITE",
+      "secondary": "ORION_STAFF",
+      "utility": "ORION_BARRIER",
+      "special": "ORION_STASIS",
+      "options": "primary:ORION_PISTOL|secondary:ORION_SWORD|special:ORION_VORTEX",
+      "arrival": "teleport",
+      "ai": "caster",
+      "aura": "none",
+      "portrait": "ui/textures/space_marines/icon_squads/sm_librarian.dds"
+    },
+    {
+      "id": "ANGELOS",
+      "name": "Gabriel Angelos",
+      "subtitle": "Chapter Master of the Blood Ravens",
+      "group": "Blood Ravens",
+      "skeleton": "art/race_marine/troops/space_marine/space_marine.model",
+      "wargear": "art/race_marine/troops_wargear/armour/power_armour_gabriel/power_armour_gabriel.model|art/race_marine/troops_wargear/heads/gabriel/gabriel_head.model|art/race_marine/troops_wargear/accessories/veterans_cape/veterans_cape.model|art/race_marine/troops_wargear/accessories/iron_halo/iron_halo.model",
+      "stanceFrom": "primary",
+      "height": 2.3,
+      "health": 420,
+      "regen": 2.2,
+      "damage": 20,
+      "armor": 40,
+      "moveSpeed": 7.2,
+      "teamPrimary": [
+        0.46,
+        0.045,
+        0.035
+      ],
+      "teamSecondary": [
+        0.78,
+        0.72,
+        0.58
+      ],
+      "teamTrim": [
+        0.85,
+        0.68,
+        0.28
+      ],
+      "primary": "ANGELOS_GODSPLITTER",
+      "secondary": "ANGELOS_PISTOL",
+      "utility": "ANGELOS_CHARGE",
+      "special": "ANGELOS_SLAM",
+      "options": "none",
+      "arrival": "pod_big",
+      "ai": "brawler",
+      "aura": "commander",
+      "portrait": "ui/textures/space_marines/icon_squads/sm_gabriel_angelos.dds"
+    }
+  ]
+}

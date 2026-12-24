@@ -1,0 +1,141 @@
+{
+  "about": "The Vox Relay's shop (src/Shop.cs): every AI ally it can call down. id = the ally's AllyRegistry id; price = base gold, scaled with difficulty like the game's own costs; cap = how many of it one player may have at once; enabled = in the shop by default (each is also a setting); order = its place in the menu; arrival = how it comes (for the README). An ally with no row gets price 150, cap 1, in the shop.",
+  "columns": [
+    "id",
+    "price",
+    "cap",
+    "enabled",
+    "order",
+    "arrival"
+  ],
+  "rows": [
+    {
+      "id": "SQUAD_GADRIEL",
+      "price": 120,
+      "cap": 1,
+      "enabled": true,
+      "order": 10,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "SQUAD_CHAIRON",
+      "price": 120,
+      "cap": 1,
+      "enabled": true,
+      "order": 11,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "TERMINATOR_SERGEANT",
+      "price": 160,
+      "cap": 1,
+      "enabled": true,
+      "order": 20,
+      "arrival": "teleport"
+    },
+    {
+      "id": "TERMINATOR_HEAVY",
+      "price": 170,
+      "cap": 1,
+      "enabled": true,
+      "order": 21,
+      "arrival": "teleport"
+    },
+    {
+      "id": "TERMINATOR_ASSAULT",
+      "price": 170,
+      "cap": 1,
+      "enabled": true,
+      "order": 22,
+      "arrival": "teleport"
+    },
+    {
+      "id": "TERMINATOR_CLAWS",
+      "price": 160,
+      "cap": 1,
+      "enabled": true,
+      "order": 23,
+      "arrival": "teleport"
+    },
+    {
+      "id": "DREADNOUGHT",
+      "price": 240,
+      "cap": 1,
+      "enabled": true,
+      "order": 30,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "VENERABLE_DREADNOUGHT",
+      "price": 380,
+      "cap": 1,
+      "enabled": true,
+      "order": 31,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "CALGAR",
+      "price": 520,
+      "cap": 1,
+      "enabled": true,
+      "order": 40,
+      "arrival": "Thunderhawk"
+    },
+    {
+      "id": "SQUAD_VICTRIX_I",
+      "price": 140,
+      "cap": 1,
+      "enabled": false,
+      "order": 41,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "SQUAD_VICTRIX_II",
+      "price": 140,
+      "cap": 1,
+      "enabled": false,
+      "order": 42,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "HERO_MARTELLUS",
+      "price": 210,
+      "cap": 1,
+      "enabled": true,
+      "order": 50,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "HERO_AVITUS",
+      "price": 200,
+      "cap": 1,
+      "enabled": true,
+      "order": 51,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "HERO_DIOMEDES",
+      "price": 320,
+      "cap": 1,
+      "enabled": true,
+      "order": 52,
+      "arrival": "drop pod"
+    },
+    {
+      "id": "HERO_ORION",
+      "price": 300,
+      "cap": 1,
+      "enabled": true,
+      "order": 53,
+      "arrival": "teleport"
+    },
+    {
+      "id": "HERO_ANGELOS",
+      "price": 750,
+      "cap": 1,
+      "enabled": true,
+      "order": 60,
+      "arrival": "drop pod"
+    }
+  ]
+}

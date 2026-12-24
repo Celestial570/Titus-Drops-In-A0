@@ -1,0 +1,77 @@
+{
+ "about": "Titus's armour slots for the Customize Titus menu (character select). match: comma substrings of SM2 object names (checked up the object tree; the longest matching substring wins, a tie goes to the earlier slot) that put a mesh of Titus or a chapter skin in the slot; anything unmatched always shows.",
+ "columns": [
+  "id",
+  "name",
+  "order",
+  "match",
+  "defaultName",
+  "enabled"
+ ],
+ "rows": [
+  {
+   "id": "helmet",
+   "name": "Helmet / head",
+   "order": 0,
+   "match": "helmet,lenses,head_0,_head",
+   "defaultName": "Titus: bare head",
+   "enabled": true
+  },
+  {
+   "id": "torso",
+   "name": "Torso",
+   "order": 10,
+   "match": "torso,cuirass,neck,chest,torso_l_gauntlet,torso_r_gauntlet,torso_l_pauldron,torso_r_pauldron",
+   "defaultName": "Titus: torso",
+   "enabled": true
+  },
+  {
+   "id": "pauldronL",
+   "name": "Left pauldron",
+   "order": 20,
+   "match": "sholder_armor_L,shoulder_L",
+   "defaultName": "Titus: left pauldron",
+   "enabled": true
+  },
+  {
+   "id": "pauldronR",
+   "name": "Right pauldron",
+   "order": 30,
+   "match": "sholder_armor_R,shoulder_R,stamp_R",
+   "defaultName": "Titus: right pauldron",
+   "enabled": true
+  },
+  {
+   "id": "arms",
+   "name": "Arms / gauntlets",
+   "order": 40,
+   "match": "hand_,arm_,gauntlet",
+   "defaultName": "Titus: gauntlets",
+   "enabled": true
+  },
+  {
+   "id": "backpack",
+   "name": "Backpack",
+   "order": 50,
+   "match": "backpack,jetpack,jumppack",
+   "defaultName": "Titus: backpack",
+   "enabled": true
+  },
+  {
+   "id": "legs",
+   "name": "Legs / greaves",
+   "order": 60,
+   "match": "legs,leg_,knee,shin,boot,greave,stamp_leg",
+   "defaultName": "Titus: greaves",
+   "enabled": true
+  },
+  {
+   "id": "tabard",
+   "name": "Belt / tabard",
+   "order": 70,
+   "match": "tbrd,tabard,belt,side_plate,back_plate",
+   "defaultName": "Titus: tabard",
+   "enabled": true
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+{
+  "about": "Titus's drop pod: an Imperial drop pod read from the player's Space Marine 2 install, put on a copy of Risk of Rain 2's survivor pod (src/DropPod.cs). The game's own pod keeps flying, landing and releasing; its model is hidden and the SM2 pod follows it.",
+  "columns": [
+    "id",
+    "model",
+    "heightToTitus",
+    "doorPrefix",
+    "doorOpenDegrees",
+    "doorOpenSeconds",
+    "textureMax",
+    "approachSound",
+    "landSound"
+  ],
+  "rows": [
+    {
+      "id": "IMPERIAL_DROP_POD",
+      "model": "refrt_imp_droppod_01",
+      "heightToTitus": 2.6,
+      "doorPrefix": "door_",
+      "doorOpenDegrees": 96,
+      "doorOpenSeconds": 0.45,
+      "textureMax": 1024,
+      "approachSound": "DROPPOD_APPROACH",
+      "landSound": "DROPPOD_LAND"
+    }
+  ]
+}

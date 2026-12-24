@@ -1,0 +1,37 @@
+{
+  "about": "The Vox Relay (src/Shop.cs): SM2's Imperial vox antenna with an Ultramarines banner planted beside it, placed on each stage while a player is Titus; using it opens the shop of AI allies (shop sheet). scale = the antenna's size on top of Titus's; bannerOffset = the banner's place beside it (m); leashDistance = metres from their player past which an ally (any but the drones) is brought back; calledSound = the sounds row its buyer speaks when someone is called (none: silence); perStage = how many on a stage; gunship = the SM2 model that brings Marneus Calgar.",
+  "columns": [
+    "id",
+    "name",
+    "context",
+    "model",
+    "bannerModel",
+    "scale",
+    "bannerOffset",
+    "textureMax",
+    "leashDistance",
+    "calledSound",
+    "perStage",
+    "gunship"
+  ],
+  "rows": [
+    {
+      "id": "VOX_RELAY",
+      "name": "Vox Relay",
+      "context": "Call down an ally",
+      "model": "refrt_imp_libt_antenna_01",
+      "bannerModel": "banner_ultramar",
+      "scale": 0.6,
+      "bannerOffset": [
+        1.15,
+        0.0,
+        -0.35
+      ],
+      "textureMax": 512,
+      "leashDistance": 90,
+      "calledSound": "VO_CALLED_SQUAD",
+      "perStage": 1,
+      "gunship": "refrt_imp_thunderhawk_01_lr"
+    }
+  ]
+}

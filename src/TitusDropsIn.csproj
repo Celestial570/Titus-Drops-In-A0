@@ -1,0 +1,47 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>TitusDropsIn</AssemblyName>
+    <RootNamespace>TitusDropsIn</RootNamespace>
+    <LangVersion>9.0</LangVersion>
+    <!-- no debug path in the DLL: it would hold the folder it was built in -->
+    <DebugType>none</DebugType>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Version>0.1.0</Version>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <RoR2Dir Condition="'$(RoR2Dir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Risk of Rain 2</RoR2Dir>
+    <!-- The BepInEx the mod runs with (its r2modman profile): built against a newer one, BepInEx warns at every start. -->
+    <BepInExCore Condition="'$(BepInExCore)' == ''">$(APPDATA)\r2modmanPlus-local\RiskOfRain2\profiles\Titus Drops In\BepInEx\core</BepInExCore>
+    <BepInExCore Condition="!Exists('$(BepInExCore)\BepInEx.dll')">$(RoR2Dir)\BepInEx\core</BepInExCore>
+    <Managed>$(RoR2Dir)\Risk of Rain 2_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile-time references only: the game and BepInEx supply these on the player's PC. -->
+    <Reference Include="$(BepInExCore)\BepInEx.dll" Private="false" />
+    <Reference Include="$(BepInExCore)\0Harmony.dll" Private="false" />
+    <Reference Include="$(Managed)\RoR2.dll" Private="false" />
+    <Reference Include="$(Managed)\Rewired_Core.dll" Private="false" />
+    <Reference Include="$(Managed)\LegacyResourcesAPI.dll" Private="false" />
+    <Reference Include="$(Managed)\HGCSharpUtils.dll" Private="false" />
+    <Reference Include="$(Managed)\HGUnityUtils.dll" Private="false" />
+    <Reference Include="$(Managed)\KinematicCharacterController.dll" Private="false" />
+    <Reference Include="$(Managed)\Unity.Addressables.dll" Private="false" />
+    <Reference Include="$(Managed)\Unity.ResourceManager.dll" Private="false" />
+    <Reference Include="$(Managed)\com.unity.multiplayer-hlapi.Runtime.dll" Private="false" />
+    <Reference Include="$(Managed)\AK.Wwise.Unity.API.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.AnimationModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.ScreenCaptureModule.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.UI.dll" Private="false" />
+    <Reference Include="$(Managed)\UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="$(Managed)\Unity.TextMeshPro.dll" Private="false" />
+  </ItemGroup>
+</Project>

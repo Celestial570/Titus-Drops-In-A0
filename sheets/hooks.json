@@ -1,0 +1,138 @@
+{
+ "about": "Every place the mod hooks into Risk of Rain 2 or reads Space Marine 2.",
+ "columns": [
+  "id",
+  "target",
+  "how",
+  "purpose",
+  "uses"
+ ],
+ "rows": [
+  {
+   "id": "SM2_FILES",
+   "target": "Space Marine 2 client_pc/root/paks",
+   "how": "zip central directories, cached index in %LOCALAPPDATA%/TitusDropsIn",
+   "purpose": "find and read SM2 models, textures, clips and sounds in place",
+   "uses": "survivor,enemies,sounds"
+  },
+  {
+   "id": "CONTENT",
+   "target": "RoR2.ContentManagement.ContentManager.collectContentPackProviders",
+   "how": "IContentPackProvider",
+   "purpose": "register Titus (body, display, survivor, skills, states) and the Tyranid bodies and masters",
+   "uses": "survivor,skills,enemies,bolter,executions"
+  },
+  {
+   "id": "LANGUAGE",
+   "target": "RoR2.Language.GetLocalizedStringByToken",
+   "how": "Harmony prefix",
+   "purpose": "names, descriptions and skill texts",
+   "uses": "survivor,skills,enemies"
+  },
+  {
+   "id": "SPAWN_POOL",
+   "target": "RoR2.DirectorCardCategorySelection.GenerateDirectorCardWeightedSelection",
+   "how": "Harmony prefix on the stage's monster selection",
+   "purpose": "replace the stage's monsters with the rows of every faction whose artifact is on",
+   "uses": "enemies"
+  },
+  {
+   "id": "TITUS_VISUAL",
+   "target": "Titus model (CharacterModel child)",
+   "how": "TitusVisual MonoBehaviour + ClipPlayer",
+   "purpose": "SM2 Titus model, weapons and clips follow movement and skills",
+   "uses": "survivor,skills,executions"
+  },
+  {
+   "id": "TYRANID_VISUAL",
+   "target": "Tyranid model (CharacterModel child)",
+   "how": "TyranidVisual MonoBehaviour reading EntityStateMachine states",
+   "purpose": "SM2 Tyranid models and clips follow the cloned monster's movement and attacks",
+   "uses": "enemies,sounds"
+  },
+  {
+   "id": "EVENTS",
+   "target": "RoR2.CharacterDeathBehavior.OnDeath, GlobalEventManager.onClientDamageNotified",
+   "how": "Harmony postfix (src/Events.cs DeathSeen) and static event",
+   "purpose": "Titus's and his squad's voice lines on kills, hits and deaths, on every player's machine",
+   "uses": "survivor,sounds,enemies"
+  },
+  {
+   "id": "AUDIO",
+   "target": "winmm waveOut",
+   "how": "own mixer thread; vgmstream converts SM2 Wwise media into the mod's cache",
+   "purpose": "play SM2 sounds (Risk of Rain 2 keeps Unity audio off)",
+   "uses": "sounds"
+  },
+  {
+   "id": "ARTIFACT",
+   "target": "RoR2.RunArtifactManager.IsArtifactEnabled",
+   "how": "ArtifactDef in the content pack",
+   "purpose": "each faction's enemies join the stage only while its artifact is on; any of them on = the shared swarm rules",
+   "uses": "artifacts,enemies"
+  },
+  {
+   "id": "SKINS",
+   "target": "RoR2.ModelSkinController / SkinDef",
+   "how": "one SM2 model per skin under Titus's model; each SkinDef switches its model on",
+   "purpose": "Alpha Legion, Raven Guard, Death Guard, Night Lords and Salamanders armour",
+   "uses": "skins,survivor"
+  },
+  {
+   "id": "DROP_POD",
+   "target": "CharacterBody.preferredPodPrefab (Titus) -> a copy of RoR2's SurvivorPod",
+   "how": "prefab copy registered as a networked object; the game's pod model hidden, the SM2 pod parented to its moving hull; doors follow the pod's EntityStateMachine (Release)",
+   "purpose": "Titus arrives in an Imperial drop pod from Space Marine 2 that opens its five doors",
+   "uses": "droppod,sounds"
+  },
+  {
+   "id": "LOBBY_PREVIEW",
+   "target": "CharacterSelectSurvivorPreviewDisplayController on Titus's display",
+   "how": "reads the local player's Loadout through the display's NetworkUser (never writes it)",
+   "purpose": "play the picked skill's preview on Titus in the lobby",
+   "uses": "skills,executions"
+  },
+  {
+   "id": "LEGIONS",
+   "target": "CharacterBody.RecalculateStats, HealthComponent.TakeDamage, GlobalEventManager.onServerDamageDealt, LoadoutPanelController.Row.AddButton",
+   "how": "Harmony postfix/prefix and event, Titus bodies only",
+   "purpose": "each skin's legion passive, and its text in the Loadout skin tooltip",
+   "uses": "legions,skins"
+  },
+  {
+   "id": "ALLIES",
+   "target": "SceneDirector.onPostPopulateSceneServer, PickupPickerController, MasterSummon, Stage.onServerStageBegin",
+   "how": "one Vox Relay placed on each stage; its menu (the game's pick-one panel) sells every ally in the shop sheet; bought ones are the player's minions and are brought along to each new stage",
+   "purpose": "every AI ally, bought from one shrine: called by drop pod, teleport or Thunderhawk",
+   "uses": "allies,shop,beacon,skills,sounds"
+  },
+  {
+   "id": "TITUS_ARMOUR",
+   "target": "GenericSkill (one hidden Loadout row per armour slot on Titus), character select",
+   "how": "skill families whose variants are the armour pieces; the menu writes the same choice to the config and the Loadout",
+   "purpose": "Customize Titus: armour pieces from both games, sent to every player with the Loadout",
+   "uses": "titusSlots,titusArmour"
+  },
+  {
+   "id": "DOW2_FILES",
+   "target": "Dawn of War II GameAssets/Archives (*.sga)",
+   "how": "archive tables indexed in memory at start-up; models, textures and Havok clips read in place",
+   "purpose": "the Terminators, the heroes, the Orks, the Eldar and most of the Black Crusade",
+   "uses": "enemies,heroes,titusArmour,projectiles,sounds"
+  },
+  {
+   "id": "ENEMY_SHOTS",
+   "target": "RoR2.Projectile.ProjectileManager.FireProjectile, GolemMonster.FireLaser.OnEnter, TitanMonster.FireMegaLaser.FireBullet, LemurianBruiserMonster.Flamebreath.FireFlame",
+   "how": "Harmony prefixes: for our enemies only, the projectile becomes the projectiles row's, and a ray becomes a flying round",
+   "purpose": "each enemy fires its own weapon's round",
+   "uses": "projectiles,enemies,sounds"
+  },
+  {
+   "id": "ENEMY_SHOT_EFFECTS",
+   "target": "the attack states of the Lemurian, Elder Lemurian, Golem, Titan, Greater Wisp, Imp Overlord, Vagrant, Jellyfish and Beetle Guard",
+   "how": "Harmony prefix and finalizer: the effect and sound fields the state reads are swapped for the length of the call, then put back",
+   "purpose": "muzzle flashes, charge glows, aiming lines, breath and sounds are the row's, and the real monsters keep theirs",
+   "uses": "projectiles,sounds"
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+# Pushing a tag such as v0.2.2 publishes release/TitusDropsIn-0.2.2.zip on the Releases page.
+# (The zip is built on a PC that has the game: it cannot be compiled here without the game's own files.)
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish the build of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          zip="release/TitusDropsIn-${TAG#v}.zip"
+          test -f "$zip"
+          awk -v v="## ${TAG#v}" '$0==v{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" "$zip" --title "Titus Drops In ${TAG#v}" --notes-file notes.md

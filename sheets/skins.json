@@ -1,0 +1,213 @@
+{
+ "about": "Extra skins for Titus. Each is an SM2 armour set assembled from the player's Space Marine 2 armour-customisation models (model + the listed mesh roots, from SM2's own armour presets), wearing the Mark VII helmet (the Imperial Fists wear their own, from SM2's Imperial Fists set), and painted in the chapter's colours through SM2's own colour masks (_cc textures: red = primary, blue = secondary). insignia = the SM2 UI decal (legion/chapter symbol) shown on the skin's icon. Salamanders = the loyalist Heavy armour (SM2's Salamanders champion is a Heavy); colours from SM2's own heraldry (armor_color_library: Warpstone Glow), toned down the way the other skins are. Imperial Fists = SM2's own Imperial Fists armour pieces on the soldier armour; colours from SM2's heraldry (Averland Sunset), toned down. forTitus = a skin in Titus's own Loadout (false: not built; the Imperial Fists row is kept but unused since the squad's chapter choice was removed).",
+ "columns": [
+  "id",
+  "name",
+  "model",
+  "roots",
+  "helmetModel",
+  "helmetRoots",
+  "primary",
+  "secondary",
+  "decal",
+  "decalTint",
+  "icon",
+  "textureMax",
+  "insignia",
+  "forTitus"
+ ],
+ "rows": [
+  {
+   "id": "ALPHA_LEGION",
+   "name": "Alpha Legion",
+   "model": "cc_ch_constructor_sniper",
+   "roots": "ch_sniper_backpack_01,ch_sniper_cuirasse_01,ch_sniper_torso_base_grp,ch_sniper_belt_01,ch_sniper_back_plate_01,ch_sniper_side_plate_L_01,ch_sniper_belt_ammo_01,sniper_body_undersute_belly,ch_sniper_shoulder_L_01,ch_sniper_shoulder_L_01_decal,ch_sniper_shoulder_R_01,ch_sniper_hand_L_01,ch_sniper_arm_L_01,ch_sniper_hand_R_01,ch_sniper_arm_R_01,ch_sniper_leg_L_01,ch_sniper_knee_L_01,ch_sniper_shin_L_01,ch_sniper_boot_L_01,ch_sniper_leg_R_01,ch_sniper_knee_R_01,ch_sniper_shin_R_01,ch_sniper_boot_R_01,cloak_v1_REND,cloak_v2_SIM",
+   "helmetModel": "cc_sm_constructor_soldier",
+   "helmetRoots": "helmet_challenge_03,helmet_challenge_03_lenses",
+   "primary": [
+    38,
+    110,
+    120
+   ],
+   "secondary": [
+    176,
+    182,
+    188
+   ],
+   "decal": "d_shldr_alpha_legion_01",
+   "decalTint": [
+    196,
+    204,
+    206
+   ],
+   "icon": [
+    0.15,
+    0.45,
+    0.48
+   ],
+   "textureMax": 512,
+   "insignia": "textures/ui/decals_icons/lpd_alpha_legion",
+   "forTitus": true
+  },
+  {
+   "id": "RAVEN_GUARD",
+   "name": "Raven Guard",
+   "model": "cc_sm_constructor_soldier",
+   "roots": "soldier_backpack,soldier_backpack_cap_01,neck_ravenguard_01,belt_vanity_ravenguard_01_T,belt_vanity_ravenguard_01_P,cuirasse_vanity_ravenguard_01,torso_chest1,torso_chest2,torso_chest3,torso_r_greave,torso_r_greave1,torso_l_greave,torso_l_greave1,torso_chest4,soldier_belt_base_grp,soldier_belt_badge_01,soldier_side_plate_L_01_grp,soldier_side_plate_R_01_grp,torso_chest,torso_chest5,sniper_belt_base_grp,sniper_belt_badge_01,sniper_belt_bags_R_01,support_belt_base,support_belt_side_plate_R_01,support_belt_side_plate_L_01,support_belt_badge_01,support_belt_back_plate_01,raider_belt_back_plate_01,raider_belt_base,raider_belt_badge_01,raider_belt_bag_L_01,raider_belt_bag_L_02,raider_belt_bag_R_02,tank_belt_base,tank_belt_badge_01,tank_belt_bag_01,tank_side_plate_R_01,tank_side_plate_L_01,berserk_torso_l_greave,berserk_torso_r_greave,berserk_belt_base_grp,berserk_belt_bags_R_01,berserk_torso_base,sniper_torso_base,support_torso_base,tank_torso_base,tank_tabard_01_grp,raider_torso_base,soldier_torso_base,berserk_belt_badge_01,berserk_torso_base_chest,support_hood_01,cuirasse_shared_part_T,torso_l_greaver,berserk_torso_base_chest1,cuirasse_shared_base,torso_part_back,shoulder_L_ravenguard_01,torso_l_pauldron,berserk_torso_base_l_pauldron,shoulder_L_ravenguard_01_decal,shoulder_R_ravenguard_01,torso_r_pauldron,berserk_torso_base_r_pauldron,soldier_hand_L_01,torso_l_gauntlet,soldier_arm_L_01,soldier_hand_R_01,torso_r_gauntlet,soldier_arm_R_01,soldier_knee_L_01,soldier_shin_L_01,soldier_boot_L_01,soldier_knee_L_01_decal,soldier_knee_R_01,soldier_shin_R_01,soldier_boot_R_01,soldier_knee_R_01_decal",
+   "helmetModel": "cc_sm_constructor_soldier",
+   "helmetRoots": "helmet_challenge_03,helmet_challenge_03_lenses",
+   "primary": [
+    30,
+    31,
+    34
+   ],
+   "secondary": [
+    170,
+    172,
+    176
+   ],
+   "decal": "d_shldr_raven_guard_02",
+   "decalTint": [
+    228,
+    228,
+    230
+   ],
+   "icon": [
+    0.12,
+    0.12,
+    0.14
+   ],
+   "textureMax": 512,
+   "insignia": "textures/ui/decals_icons/lpd_raven_guard",
+   "forTitus": true
+  },
+  {
+   "id": "DEATH_GUARD",
+   "name": "Death Guard Plague Marine",
+   "model": "cc_ch_constructor_tank",
+   "roots": "ch_tank_backpack_01,ch_tank_cuirasse_01,ch_tank_torso_base_grp,ch_tank_belt_base,ch_tank_belt_badge_01,ch_tank_belt_vanity_01,ch_tank_belt_bags_01,ch_tank_belt_back_plate_01,ch_tank_tabard_01_grp,ch_tank_shoulder_L_01,ch_tank_shoulder_L_01_decal,ch_tank_shoulder_R_01,ch_tank_shoulder_R_01_decal,ch_tank_hand_L_01,ch_tank_arm_L_01,ch_tank_hand_R_01,ch_tank_arm_R_01,ch_tank_leg_L_01,ch_tank_knee_L_01,ch_tank_shin_L_01,ch_tank_boot_L_01,ch_tank_knee_L_01_decal,ch_tank_leg_R_01,ch_tank_knee_R_01,ch_tank_shin_R_01,ch_tank_boot_R_01,ch_tank_knee_R_01_decal",
+   "helmetModel": "cc_sm_constructor_soldier",
+   "helmetRoots": "helmet_challenge_03,helmet_challenge_03_lenses",
+   "primary": [
+    156,
+    160,
+    118
+   ],
+   "secondary": [
+    150,
+    112,
+    58
+   ],
+   "decal": "none",
+   "decalTint": [
+    60,
+    66,
+    40
+   ],
+   "icon": [
+    0.55,
+    0.58,
+    0.4
+   ],
+   "textureMax": 512,
+   "insignia": "textures/ui/decals_icons/rpd_chaos_death_guard",
+   "forTitus": true
+  },
+  {
+   "id": "NIGHT_LORDS",
+   "name": "Night Lord",
+   "model": "cc_ch_constructor_raider",
+   "roots": "ch_raider_backpack_01,ch_raider_cuirasse_01,ch_raider_torso_base_01_grp,ch_raider_belt_01_grp,ch_raider_belt_back_plate_01,ch_raider_belt_chain_01,ch_raider_belt_vanity_01,ch_raider_shoulder_L_01,ch_raider_shoulder_L_01_decal,torso_base_L_pauldron,ch_raider_shoulder_R_01,ch_raider_shoulder_R_01_decal,ch_raider_hand_L_01,ch_raider_arm_L_01,torso_base_L_gauntlet,ch_raider_hand_R_01,ch_raider_arm_R_01,ch_raider_knee_L_01,ch_raider_leg_L_01,ch_raider_shin_L_01,ch_raider_boot_L_01,ch_raider_leg_R_01,ch_raider_knee_R_01,ch_raider_shin_R_01,ch_raider_boot_R_01",
+   "helmetModel": "cc_sm_constructor_soldier",
+   "helmetRoots": "helmet_challenge_03,helmet_challenge_03_lenses",
+   "primary": [
+    26,
+    34,
+    74
+   ],
+   "secondary": [
+    162,
+    118,
+    58
+   ],
+   "decal": "d_shldr_night_lords_01",
+   "decalTint": [
+    214,
+    214,
+    218
+   ],
+   "icon": [
+    0.12,
+    0.15,
+    0.34
+   ],
+   "textureMax": 512,
+   "insignia": "textures/ui/decals_icons/lpd_night_lords",
+   "forTitus": true
+  },
+  {
+   "id": "SALAMANDERS",
+   "name": "Salamanders",
+   "model": "cc_sm_constructor_support",
+   "roots": "torso_chest,torso_chest5,torso_chest4,torso_l_greave,torso_l_greave1,torso_chest1,torso_chest2,torso_chest3,torso_r_greave,torso_r_greave1,support_torso_base,support_cuirasse_01,support_belt_base,support_hood_01,support_belt_side_plate_R_01,support_belt_side_plate_L_01,support_belt_badge_01,support_belt_back_plate_01,support_cuirasse_plate_01,support_shoulder_L_01,support_shoulder_L_01_decal,torso_l_pauldron,support_shoulder_R_01,support_shoulder_R_01_decal,torso_r_pauldron,support_hand_L_01,torso_l_gauntlet,support_arm_L_01,support_hand_R_01,torso_r_gauntlet,support_arm_R_01,support_knee_L_01,support_shin_L_01,support_boot_L_01,support_knee_L_01_decal,support_knee_R_01,support_shin_R_01,support_boot_R_01,support_knee_R_01_decal,support_backpack_halo_06_grp",
+   "helmetModel": "cc_sm_constructor_soldier",
+   "helmetRoots": "helmet_challenge_03,helmet_challenge_03_lenses",
+   "primary": [
+    26,
+    86,
+    40
+   ],
+   "secondary": [
+    40,
+    40,
+    42
+   ],
+   "decal": "d_shldr_salamanders_01",
+   "decalTint": [
+    220,
+    196,
+    140
+   ],
+   "icon": [
+    0.12,
+    0.42,
+    0.18
+   ],
+   "textureMax": 512,
+   "insignia": "textures/ui/decals_icons/lpd_salamanders",
+   "forTitus": true
+  },
+  {
+   "id": "IMPERIAL_FISTS",
+   "name": "Imperial Fists",
+   "model": "cc_sm_constructor_soldier",
+   "roots": "soldier_backpack,soldier_backpack_cap_01,belt_imperialfist_01_T_grp,cuirasse_imperialfist_01_T_grp,torso_chest1,torso_chest2,torso_chest3,torso_r_greave,torso_r_greave1,torso_l_greave,torso_l_greave1,torso_chest4,soldier_belt_base_grp,soldier_belt_badge_01,soldier_side_plate_L_01_grp,soldier_side_plate_R_01_grp,torso_chest,torso_chest5,sniper_belt_base_grp,sniper_belt_badge_01,sniper_belt_bags_R_01,support_belt_base,support_belt_side_plate_R_01,support_belt_side_plate_L_01,support_belt_badge_01,support_belt_back_plate_01,raider_belt_back_plate_01,raider_belt_base,raider_belt_badge_01,raider_belt_bag_L_01,raider_belt_bag_L_02,raider_belt_bag_R_02,tank_belt_base,tank_belt_badge_01,tank_belt_bag_01,tank_side_plate_R_01,tank_side_plate_L_01,berserk_torso_l_greave,berserk_torso_r_greave,berserk_belt_base_grp,berserk_belt_bags_R_01,berserk_torso_base,sniper_torso_base,support_torso_base,tank_torso_base,tank_tabard_01_grp,raider_torso_base,soldier_torso_base,berserk_belt_badge_01,berserk_torso_base_chest,support_hood_01,cuirasse_shared_part_T,torso_l_greaver,berserk_torso_base_chest1,cuirasse_shared_base,torso_part_back,shoulder_L_imperialfist_01_grp,torso_l_pauldron,berserk_torso_base_l_pauldron,shoulder_R_imperialfist_01_grp,torso_r_pauldron,berserk_torso_base_r_pauldron,soldier_hand_L_01,torso_l_gauntlet,soldier_arm_L_01,soldier_hand_R_01,torso_r_gauntlet,soldier_arm_R_01,soldier_knee_L_01,soldier_shin_L_01,soldier_boot_L_01,soldier_knee_L_01_decal,soldier_knee_R_01,soldier_shin_R_01,soldier_boot_R_01,soldier_knee_R_01_decal",
+   "helmetModel": "cc_sm_constructor_soldier",
+   "helmetRoots": "helmet_imperialfist_01_grp",
+   "primary": [
+    214,
+    152,
+    26
+   ],
+   "secondary": [
+    188,
+    132,
+    22
+   ],
+   "decal": "d_shldr_imperial_fists_01",
+   "decalTint": [
+    34,
+    30,
+    28
+   ],
+   "icon": [
+    0.82,
+    0.6,
+    0.1
+   ],
+   "textureMax": 512,
+   "insignia": "textures/ui/decals_icons/lpd_imperial_fists",
+   "forTitus": false
+  }
+ ]
+}

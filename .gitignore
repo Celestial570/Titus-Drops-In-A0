@@ -1,0 +1,7 @@
+src/bin/
+src/obj/
+__pycache__/
+*.log
+*.bak
+research/pak_index.json
+media/**/*.mp4

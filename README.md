@@ -4,9 +4,9 @@
 
 **Lieutenant Titus of the Ultramarines drops into Risk of Rain 2.**
 
-[![Watch the trailer](https://raw.githubusercontent.com/Celestial570/Titus-Drops-In-A0/main/media/trailer-poster.jpg)](https://github.com/Celestial570/Titus-Drops-In-A0/blob/main/media/trailer.mp4)
+[![Watch the trailer](https://raw.githubusercontent.com/Celestial570/Titus-Drops-In-A0/main/media/trailer-poster.jpg)](https://github.com/Celestial570/Titus-Drops-In-A0/raw/main/media/trailer.mp4)
 
-**[▶ Watch the trailer](https://github.com/Celestial570/Titus-Drops-In-A0/blob/main/media/trailer.mp4)** &nbsp;·&nbsp;
+**[▶ Get the trailer (46 MB video)](https://github.com/Celestial570/Titus-Drops-In-A0/raw/main/media/trailer.mp4)** &nbsp;·&nbsp;
 **[⬇ Download](https://github.com/Celestial570/Titus-Drops-In-A0/releases/latest)** &nbsp;·&nbsp;
 **[Install](#install)** &nbsp;·&nbsp;
 **[Full guide](https://github.com/Celestial570/Titus-Drops-In-A0/blob/main/docs/GUIDE.md)** &nbsp;·&nbsp;

@@ -13,7 +13,6 @@ namespace TitusDropsIn
         public bool IsAlly;
         /// <summary>An ally who fights with the melee weapon alone (the Victrix Guard): SM2's shield stance, no gun ever drawn.</summary>
         public bool MeleeOnly;
-        bool Probed => !IsDisplay && !IsAlly;
         /// <summary>Frames in which a clip moved this model's arm (test mode, per model).</summary>
         public int Frames;
         public ClipPlayer Player;
@@ -71,7 +70,6 @@ namespace TitusDropsIn
             weaponRenderers = new[] { rifleRenderers, swordRenderers, knifeRenderers, pistolRenderers, hammerRenderers, powerRenderers, heavyRenderers, plasmaRenderers, fistRenderers };
             own = GetComponentsInChildren<SkinnedMeshRenderer>(true).Where(r => !IsWeapon(r.transform)).ToArray();
             Nodes.TryGetValue("ARM2R", out probe);
-            legs = LegNames.Select(n => Nodes.TryGetValue(n, out var t) ? t : null).ToArray();
             Nodes.TryGetValue("Gun_pose", out gunPose);
             Nodes.TryGetValue("Right_hand_hold", out gripHold);
             Nodes.TryGetValue("HANDR", out handR);
@@ -87,7 +85,6 @@ namespace TitusDropsIn
                 else Plugin.Log.LogWarning("power fist: the punch clip has no GUN_R pose; the fist stays on " + sv.WeaponSocket);
             }
             Nodes.TryGetValue("HANDL", out handL);
-            Nodes.TryGetValue("HEAD", out head);
             rifleTip = rifle ? FindDeep(rifle.transform, sv.MuzzleNode) : null;
             heavyTip = heavyBolter ? FindDeep(heavyBolter.transform, sv.MuzzleNode) : null;
             plasmaTip = plasma ? FindDeep(plasma.transform, sv.MuzzleNode) : null;
@@ -97,12 +94,13 @@ namespace TitusDropsIn
             if (hammerHead && hammerHead != hammer.transform)
             {
                 var dir = hammer.transform.InverseTransformPoint(hammerHead.position);
-                if (dir.sqrMagnitude > 1e-6f) { hammerHeadDir = dir.normalized; HammerHeadFound = true; }
+                if (dir.sqrMagnitude > 1e-6f) { hammerHeadDir = dir.normalized; }
             }
             Player.AfterPose += PlaceRifle;
             // the weight of power armour: longer planted strides, footfalls, blows and recoil through the body (runs first after
             // each pose, so the rifle is placed from the hands where they end up)
             Footwork.Attach(gameObject, Player, Footwork.Marine);
+            Tread.On(gameObject, n => Nodes.TryGetValue(n, out var t) ? t : null, "FOOT1L,FOOT1R");
         }
 
         /// <summary>
@@ -220,9 +218,7 @@ namespace TitusDropsIn
         Vector3 hammerHeadDir = Vector3.forward; float hammerGrip, HammerGripUntil;
         /// <summary>Test mode: metres down the haft the hand holds the hammer now.</summary>
         public float HammerGrip => hammerGrip;
-        public static float HammerGripPeak; public bool HammerHeadFound;
         bool muzzleLooked;
-        public bool RifleOnGunPose => rifle && gunPose && gripHold;
         /// <summary>The two-handed gun in hand now (the bolt rifle, the heavy bolter or the plasma incinerator), or null.</summary>
         GameObject LongGun => heavyBolter && heavyBolter.activeSelf ? heavyBolter : plasma && plasma.activeSelf ? plasma : rifle && rifle.activeSelf ? rifle : null;
         Transform LongGunTip => LongGun == heavyBolter ? heavyTip : LongGun == plasma ? plasmaTip : rifleTip;
@@ -235,7 +231,6 @@ namespace TitusDropsIn
                 float want = Time.time < HammerGripUntil ? Sheets.Survivor[0].HammerGrip : 0f;
                 hammerGrip = Mathf.MoveTowards(hammerGrip, want, Time.deltaTime * 4f);
                 hammer.transform.localPosition = hammerHeadDir * hammerGrip;
-                if (Probed) HammerGripPeak = Mathf.Max(HammerGripPeak, hammerGrip);
             }
             else hammerGrip = 0f;
             // every two-handed gun sits on Gun_pose held by its grip (SM2's heavy guns too: their grips are where the rifle's is)
@@ -265,7 +260,7 @@ namespace TitusDropsIn
         static readonly Vector3 PlasmaGrip = new Vector3(0.06f, -0.12f, -0.27f), PlasmaForegrip = new Vector3(-0.10f, -0.12f, 0.36f);
         /// <summary>Test mode: how much the last frame's heavy gun was turned onto his left hand (0-1).</summary>
         public float HandFit;
-        float fitW = 1f;
+        float fitW = 1f; int fitFrame = -10;
 
         /// <summary>
         /// A heavy gun held by both hands: its grip in the right hand and the gun turned (the least it takes) so its foregrip or
@@ -282,7 +277,9 @@ namespace TitusDropsIn
             float angle = Vector3.Angle(have, want);
             float want01 = Mathf.Clamp01(1f - (gap - 0.1f) / 0.15f) * Mathf.Clamp01(1f - (angle - 30f) / 20f);
             // eased over a few frames: read fresh every frame, a hand passing the cut-off swung the gun between its two holds at once
-            fitW = Mathf.MoveTowards(fitW, want01, Time.deltaTime * 5f);
+            // (but a gun just drawn starts where the hands are now, not from how it was held when it went away)
+            fitW = Time.frameCount - fitFrame > 2 ? want01 : Mathf.MoveTowards(fitW, want01, Time.deltaTime * 5f);
+            fitFrame = Time.frameCount;
             float w = fitW * fitW * (3f - 2f * fitW);
             HandFit = w;
             if (w <= 0.001f) return;
@@ -292,37 +289,6 @@ namespace TitusDropsIn
         }
 
         public const string MuzzleName = "TitusMuzzle";
-        public Vector3 MuzzlePosition => PistolStance && pistolTip ? pistolTip.position : LongGun && LongGunTip ? LongGunTip.position : rifleTip ? rifleTip.position : transform.position;
-        /// <summary>Test mode: the heavy gun in hand and how its grips sit in his hands (gun space, m: bolter grip (0.02, -0.08, -0.27), handle (-0.05, 0.39, 0.56); plasma grip (0.06, -0.12, -0.27), foregrip (-0.10, -0.12, 0.36)).</summary>
-        public bool HandsOnHeavy(out string why)
-        {
-            var gun = LongGun;
-            if (!gun || gun == rifle || !handR || !handL) { why = "no heavy gun in hand (" + HeldWeapons() + ")"; return false; }
-            Vector3 r = gun.transform.InverseTransformPoint(handR.position), l = gun.transform.InverseTransformPoint(handL.position);
-            // where SM2's own clips put the hands on each (measured offline: the heavy idle on the bolter, the wpn210 hip hold on the plasma)
-            Vector3 lw = gun == heavyBolter ? BolterHandle : PlasmaForegrip;
-            Vector3 rw = gun == heavyBolter ? BolterGrip : PlasmaGrip;
-            float gr = Vector3.Distance(r, rw), gl = Vector3.Distance(l, lw);
-            why = $"{gun.name}: right hand {gr * 100f:0} cm off its grip, left hand {gl * 100f:0} cm off its {(gun == heavyBolter ? "carry handle" : "foregrip")} (gun fitted to the hands {HandFit:0.00}, hold layer {Player.HoldWeight:0.00}, aim {Player.AimWeight:0.00})";
-            return gr < 0.15f && gl < 0.2f;
-        }
-        public Vector3 PistolForward => pistol ? pistol.transform.forward : Vector3.up;
-
-        /// <summary>
-        /// Test mode: the pistol stance as SM2 holds it: pistol drawn on the left-hand socket with the left hand on it, the picked
-        /// melee weapon in the right hand, no rifle.
-        /// </summary>
-        public bool StanceHands(out string why)
-        {
-            var sv = Sheets.Survivor[0];
-            var melee = EquippedMelee();
-            bool pistolOn = pistol && pistol.activeInHierarchy && pistol.transform.parent && pistol.transform.parent.name == sv.PistolSocket;
-            bool meleeOn = melee && melee.activeInHierarchy && melee.transform.parent && (melee.transform.parent.name == sv.WeaponSocket || (melee == fist && melee.transform.parent == handR));
-            bool rifleOff = !rifle || !rifle.activeSelf;
-            float lh = Near(pistolRenderers, handL), rh = Near(MeleeRenderers(melee), handR);
-            why = $"pistol on {(pistol && pistol.transform.parent ? pistol.transform.parent.name : "-")} drawn {pistolOn}, left hand {lh * 100f:0} cm off it; {(melee ? melee.name : "no melee")} drawn {meleeOn}, right hand {rh * 100f:0} cm off it; rifle hidden {rifleOff}";
-            return pistolOn && meleeOn && rifleOff && lh < 0.12f && rh < 0.12f;
-        }
 
         static float Near(SkinnedMeshRenderer[] rs, Transform hand)
         {
@@ -332,50 +298,11 @@ namespace TitusDropsIn
             return best;
         }
 
-        /// <summary>Test mode: the hands against the rifle, in the rifle model's own metres (+z = barrel; grip at z -0.27, handguard z 0.19-0.74).</summary>
-        public bool HandsOnRifle(out string why)
-        {
-            if (!rifle || !handR || !handL) { why = "no rifle or hands"; return false; }
-            Vector3 r = rifle.transform.InverseTransformPoint(handR.position), l = rifle.transform.InverseTransformPoint(handL.position);
-            bool gripOk = r.z > -0.40f && r.z < -0.14f && Mathf.Abs(r.y + 0.1f) < 0.15f && Mathf.Abs(r.x) < 0.15f;
-            bool guardOk = l.z > 0.15f && l.z < 0.78f && Mathf.Abs(l.y) < 0.3f && Mathf.Abs(l.x) < 0.25f;
-            why = $"right hand at rifle z {r.z:0.00} y {r.y:0.00} (grip {(gripOk ? "yes" : "NO")}), left hand at z {l.z:0.00} y {l.y:0.00} (handguard {(guardOk ? "yes" : "NO")})";
-            return gripOk && guardOk;
-        }
-
-        /// <summary>Test mode: degrees between the rifle's barrel (its +z) and a direction.</summary>
-        public float RifleAngleTo(Vector3 dir) => rifle ? Vector3.Angle(rifle.transform.forward, dir) : 180f;
-        public Vector3 RifleForward => rifle ? rifle.transform.forward : Vector3.up;
-
-        // leg check (test mode): how far each thigh/knee swings and the fastest turn of any of them
-        public static readonly string[] LegNames = { "LEG1L", "LEG1R", "LEG2L", "LEG2R" };
-        public static readonly float[] LegRange = new float[4];
-        public static float LegMaxSpeed;     // degrees per second
-        public static string LegMaxWhy = "";  // test mode: the animation state in the frame of the fastest turn
-        static bool legReset = true;
-        Transform[] legs; Quaternion[] legStart = new Quaternion[4], legLast = new Quaternion[4]; bool legInit;
-        public static void ResetLegs() { legReset = true; LegMaxSpeed = 0f; LegMaxWhy = ""; for (int i = 0; i < 4; i++) LegRange[i] = 0f; }
-
-        // smoothness check (test mode): how fast the head moves in Titus's own space (his turning and travel left out). A pose
-        // snap shows as a jump: the old slash-to-slash snap moved it 64 cm in one frame (38 m/s); SM2's own chainsword clips stay
-        // under 15 m/s, its knife under 31, its roll under 25
-        public static float HeadPeak; public static string HeadPeakWhy = "";
-        static bool headReset = true;
-        Transform head; Vector3 headLast; string headDetail = "";
-        public static void ResetHead() { headReset = true; HeadPeak = 0f; HeadPeakWhy = ""; GunPeak = 0f; GunPeakWhy = ""; gunReset = true; AimOffPeak = 0f; AimOffWhy = ""; }
-        /// <summary>Test mode: the most a raised heavy gun's barrel pointed sideways off where he faces (degrees, level).</summary>
-        public static float AimOffPeak; public static string AimOffWhy = "";
-        /// <summary>Test mode: the fastest the long gun's muzzle moved in his own space (a pose snap shows as a jump of the gun).</summary>
-        public static float GunPeak; public static string GunPeakWhy = "";
-        static bool gunReset = true;
-        GameObject gunLastObj; Vector3 gunLast;
-
         public const string RifleName = "SM2Rifle", SwordName = "SM2Chainsword", KnifeName = "SM2Knife", PistolName = "SM2HeavyBoltPistol", HammerName = "SM2ThunderHammer", PowerSwordName = "SM2PowerSword";
         public const string HeavyBolterName = "SM2HeavyBolter", PlasmaName = "SM2HeavyPlasma", PowerFistName = "SM2PowerFist";
         SkinnedMeshRenderer[] own = new SkinnedMeshRenderer[0];   // his armour and head (the weapons left out)
         SkinnedMeshRenderer[] rifleRenderers, swordRenderers, knifeRenderers, pistolRenderers, hammerRenderers, powerRenderers, heavyRenderers, plasmaRenderers, fistRenderers; SkinnedMeshRenderer bodyRef;
         GameObject[] weapons = new GameObject[0]; SkinnedMeshRenderer[][] weaponRenderers = new SkinnedMeshRenderer[0][];
-        public static int WeaponRelit;   // frames in which the game had switched the held weapon off while Titus was drawn
 
         bool IsWeapon(Transform t) => weapons.Any(w => w && t.IsChildOf(w.transform));
 
@@ -439,48 +366,32 @@ namespace TitusDropsIn
                 foreach (var r in weaponRenderers[i])
                 {
                     if (!r) continue;
-                    if (on && (!r.enabled || r.forceRenderingOff)) { if (Probed) WeaponRelit++; }
                     r.enabled = on; r.forceRenderingOff = !on;
                 }
             }
         }
 
-        /// <summary>Test mode: the rifle is drawn (enabled, active) and a camera sees it.</summary>
-        public bool RifleDrawn(out string why)
+        /// <summary>The self-check: whichever weapon he holds now (his loadout's: the rifle, the plasma, a blade...) is drawn and a camera sees it.</summary>
+        public bool ArmedNow(out string why)
         {
-            var r = rifleRenderers != null && rifleRenderers.Length > 0 ? rifleRenderers[0] : null;
-            why = r ? $"rifle enabled {r.enabled}, active {r.gameObject.activeInHierarchy}, forced off {r.forceRenderingOff}, seen by a camera {r.isVisible}, {Vector3.Distance(r.bounds.center, transform.position):0.0} m from Titus" : "no rifle renderer";
-            return r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy && r.isVisible;
+            why = "no weapon in hand";
+            for (int i = 0; i < weapons.Length; i++)
+            {
+                if (!weapons[i] || !weapons[i].activeInHierarchy) continue;
+                foreach (var r in weaponRenderers[i])
+                {
+                    if (!r || !r.gameObject.activeInHierarchy) continue;
+                    why = $"{weapons[i].name} enabled {r.enabled}, forced off {r.forceRenderingOff}, seen by a camera {r.isVisible}, {Vector3.Distance(r.bounds.center, transform.position):0.0} m from Titus";
+                    if (r.enabled && !r.forceRenderingOff && r.isVisible) return true;
+                }
+            }
+            return false;
         }
 
-        public bool SwordDrawn(out string why)
-        {
-            var r = swordRenderers != null && swordRenderers.Length > 0 ? swordRenderers[0] : null;
-            why = r ? $"chainsword enabled {r.enabled}, active {r.gameObject.activeInHierarchy}, seen by a camera {r.isVisible}" : "no chainsword renderer";
-            return r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy && r.isVisible;
-        }
-
-        public bool PistolDrawn(out string why) => Drawn(pistolRenderers, "heavy bolt pistol", out why);
-        public bool HammerDrawn(out string why) => Drawn(hammerRenderers, "thunder hammer", out why);
-        public bool PowerSwordDrawn(out string why) => Drawn(powerRenderers, "power sword", out why);
-        public bool PowerFistDrawn(out string why) => Drawn(fistRenderers, "power fist", out why);
-        public bool HeavyBolterDrawn(out string why) => Drawn(heavyRenderers, "heavy bolter", out why);
-        public bool PlasmaDrawn(out string why) => Drawn(plasmaRenderers, "heavy plasma incinerator", out why);
-        /// <summary>Test mode: how far the power fist is from his right hand (m; 9 = not drawn).</summary>
-        public float PowerFistToHand => Near(fistRenderers, handR);
-        /// <summary>Test mode: how far the power sword's blade is from his right hand (m; 9 = not drawn).</summary>
-        public float PowerSwordToHand => Near(powerRenderers, handR);
         bool Drawn(SkinnedMeshRenderer[] rs, string what, out string why)
         {
             var r = rs != null && rs.Length > 0 ? rs[0] : null;
             why = r ? $"{what} enabled {r.enabled}, active {r.gameObject.activeInHierarchy}, seen by a camera {r.isVisible}" : "no " + what + " renderer";
-            return r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy && r.isVisible;
-        }
-
-        public bool KnifeDrawn(out string why)
-        {
-            var r = knifeRenderers != null && knifeRenderers.Length > 0 ? knifeRenderers[0] : null;
-            why = r ? $"knife enabled {r.enabled}, active {r.gameObject.activeInHierarchy}, seen by a camera {r.isVisible}" : "no knife renderer";
             return r && r.enabled && !r.forceRenderingOff && r.gameObject.activeInHierarchy && r.isVisible;
         }
 
@@ -591,7 +502,6 @@ namespace TitusDropsIn
         string previewPrimary = "BOLT_RIFLE", previewMelee = "CHAINSWORD";
         /// <summary>The lobby: a melee skill (or Execution) was picked last, so he keeps that weapon in hand; a primary picked puts the gun back.</summary>
         bool lobbyMelee;
-        public bool LobbyMelee => lobbyMelee;
         readonly Dictionary<string, string> shownLoadout = new Dictionary<string, string>();
         float nextLoadoutRead; Coroutine previewRun;
         CharacterSelectSurvivorPreviewDisplayController previewCtl;
@@ -619,9 +529,6 @@ namespace TitusDropsIn
                 if (!first) Preview(kv.Value);
             }
         }
-
-        /// <summary>Test mode: the player's own Loadout as this display reads it (the test's stand-in ignored), slot=skill.</summary>
-        public string PlayerLoadout() { var d = ReadLoadout(true); return (d == null ? "not readable" : string.Join(", ", d.Select(kv => kv.Key + "=" + kv.Value))) + " (from " + LoadoutSource + ")"; }
 
         /// <summary>The Titus skill picked in each slot of the Loadout this display shows (null: not known yet).</summary>
         Dictionary<string, string> ReadLoadout(bool own = false)
@@ -659,11 +566,6 @@ namespace TitusDropsIn
             catch (System.Exception e) { Plugin.Log.LogWarning("lobby loadout: " + e.Message); return null; }
             finally { Loadout.ReturnInstance(lo); }
         }
-
-        /// <summary>Test mode: forget what the display last showed for a slot, so picking the same skill again counts as a change.</summary>
-        public void ForgetShown(string slot) => shownLoadout.Remove(slot);
-        /// <summary>Test mode: the weapons in his hands now.</summary>
-        public string HeldWeapons() => string.Join("+", new[] { rifle, heavyBolter, plasma, pistol, sword, knife, hammer, power, fist }.Where(w => w && w.activeInHierarchy).Select(w => w.name));
 
         /// <summary>Plays a skill's preview on the lobby display: the weapon drawn, its stance, its shots, swings, roll or finisher.</summary>
         public void Preview(string id)
@@ -769,7 +671,6 @@ namespace TitusDropsIn
             g.go.SetActive(true);
             gadgets[name] = g;
         }
-        public bool GadgetShown(string name) => gadgets.TryGetValue(name, out var g) && g.go && g.go.activeSelf;
 
         public void ShowSword(float seconds) { SwordUntil = Mathf.Max(SwordUntil, Time.time + seconds); KnifeUntil = HammerUntil = PowerUntil = FistUntil = 0f; }
         public void ShowKnife(float seconds) { KnifeUntil = Mathf.Max(KnifeUntil, Time.time + seconds); SwordUntil = HammerUntil = PowerUntil = FistUntil = 0f; }

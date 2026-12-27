@@ -1,6 +1,6 @@
 {
   "name": "TitusDropsIn",
-  "version_number": "0.2.2",
+  "version_number": "0.2.3",
   "website_url": "https://github.com/Celestial570/Titus-Drops-In-A0",
   "description": "Play Risk of Rain 2 as Lieutenant Titus and fight five Warhammer 40,000 factions. Needs your own copy of Space Marine 2; Dawn of War II is optional.",
   "dependencies": [

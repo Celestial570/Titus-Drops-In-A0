@@ -25,7 +25,6 @@ namespace TitusDropsIn
 
         public Vector3 RefTranslation(int bone, bool unity = true) => Dow2HavokClip.T(RefPose, bone * 10, unity);
         public Quaternion RefRotation(int bone, bool unity = true) => Dow2HavokClip.R(RefPose, bone * 10, unity);
-        public Vector3 RefScale(int bone) => new Vector3(RefPose[bone * 10 + 7], RefPose[bone * 10 + 8], RefPose[bone * 10 + 9]);
     }
 
     /// <summary>
@@ -45,13 +44,10 @@ namespace TitusDropsIn
         public int Frames, Tracks;
         public int BlockSize;           // delta clips only
         public int BlendHint;           // hkAnimationBinding: 0 normal, 1 additive
-        public bool Additive => BlendHint == 1;
         public int[] TrackToBone;       // track -> embedded skeleton bone index (-1 when out of range)
         public string[] TrackBone;      // track -> bone name (null when out of range)
         public Dow2HavokSkeleton Skeleton;
         public float[] Data;            // [(frame * Tracks + track) * 10 + dof], tx ty tz qx qy qz qw sx sy sz, raw
-
-        public bool IsDelta => Class == "hkDeltaCompressedSkeletalAnimation";
 
         /// <summary>Track driving this bone (case-insensitive), or -1.</summary>
         public int TrackOf(string bone)
@@ -274,6 +270,7 @@ namespace TitusDropsIn
         /// <summary>Every animation in a clip's packfile (almost always one; a few structures hold up to 13). Cached.</summary>
         public static List<Dow2HavokClip> LoadAll(string unit, string key)
         {
+            using var lap = Lap.Of("DoW2 clips");
             ResolveUnit(unit, out string dir, out string hk);
             key = NormKey(key);
             string ck = hk + "|" + key;
@@ -292,19 +289,6 @@ namespace TitusDropsIn
             try { return lz.Value; }
             catch { lock (gate) if (clips.TryGetValue(ck, out var cur) && cur == lz) clips.Remove(ck); throw; }
         }
-
-        /// <summary>Decodes a loose .hkx straight from the archives (not cached).</summary>
-        public static List<Dow2HavokClip> LoadHkx(string path)
-        {
-            var b = Dow2Files.Read(path);
-            string key = Path.GetFileNameWithoutExtension(path.Replace('\\', '/'));
-            int a = path.Replace('\\', '/').IndexOf("/animations/", StringComparison.OrdinalIgnoreCase);
-            if (a >= 0) key = NormKey(path.Replace('\\', '/').Substring(a + 12, path.Length - a - 12 - 4));
-            return Decode(b, 0, b.Length, path, key);
-        }
-
-        /// <summary>Drops every cached bundle and clip.</summary>
-        public static void ClearCache() { lock (gate) { bundles.Clear(); clips.Clear(); } }
 
         /// <summary>True when the packfile at b[off .. off+size) holds a skeletal animation (reads only its fixup tables).</summary>
         public static bool HasAnimation(byte[] b, int off, int size)

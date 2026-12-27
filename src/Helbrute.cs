@@ -116,7 +116,8 @@ namespace TitusDropsIn.States
                 var tip = Node("tipR"); Vector3 o = tip.position;
                 LastShotFrom = o;
                 Sounds.Play("HELBRUTE_PLASMA", o, null, 1f, true);
-                if (Muzzle && Projectiles.Of("HELBRUTE", "main") == null) EffectManager.SimpleMuzzleFlash(Muzzle, gameObject, "HelbruteCannon", false);
+                if (Projectiles.Of("HELBRUTE", "main") == null) WarFx.Muzzle("PLASMA_MUZZLE", gameObject, "HelbruteCannon", 1.8f);
+                if (!Plasma) Plasma = (Projectiles.Of("HELBRUTE", "main") ?? Projectiles.Of("ALLY", "plasma_cannon"))?.Shot;
                 if (isAuthority && Plasma)
                     ProjectileManager.instance.FireProjectile(new FireProjectileInfo
                     {

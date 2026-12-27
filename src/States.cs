@@ -28,16 +28,6 @@ namespace TitusDropsIn.States
         }
     }
 
-    /// <summary>Probe counters the test mode reads.</summary>
-    public static class Probe
-    {
-        static readonly Dictionary<string, int> counts = new Dictionary<string, int>();
-        public static void Hit(string what) { counts.TryGetValue(what, out int n); counts[what] = n + 1; }
-        public static int Get(string what) => counts.TryGetValue(what, out int n) ? n : 0;
-        /// <summary>Every counter as it stands (the trailer logs what changed each frame).</summary>
-        public static Dictionary<string, int> Snapshot() => new Dictionary<string, int>(counts);
-    }
-
     /// <summary>
     /// The bolt rifle as a bolter fires in 40k: a heavy 3-round burst, then a pause. Each mass-reactive bolt strikes, then detonates
     /// a moment later where it hit. The skill's stock is the magazine (one per bolt); RoR2's ReloadSkillDef reloads it when it
@@ -48,7 +38,6 @@ namespace TitusDropsIn.States
         /// <summary>The skills-sheet row (and bolter-sheet row of the same id) this weapon fires by.</summary>
         protected virtual string RowId => "BOLT_RIFLE";
         public static readonly List<float> ShotTimes = new List<float>();   // test mode: when each bolt left the barrel
-        static GameObject blastFx; static bool blastFxLoaded;
         SkillsRow row; BolterRow b; float duration, interval, next; int fired, toFire;
         public override void OnEnter()
         {
@@ -96,9 +85,7 @@ namespace TitusDropsIn.States
             // each round kicks through the braced torso: a bolt round is a rocket; the plasma incinerator's bolt bucks hardest
             Footwork.Of(characterBody)?.Kick(row.Id == "HEAVY_PLASMA" ? 1.2f : row.Id == "HEAVY_BOLT_PISTOL" ? 0.55f : row.Id == "HEAVY_BOLTER" ? 0.4f : 0.35f);
             Row.Sfx(row.Sound, characterBody);
-            EffectManager.SimpleMuzzleFlash(EntityStates.Commando.CommandoWeapon.FireBarrage.effectPrefab, gameObject, "MuzzleRight", false);
-            Probe.Hit("boltShot");
-            if (Allies.IsMeleeOnly(characterBody)) Probe.Hit("guardShot");   // test mode: never (the Victrix Guard carry no gun)
+            WarFx.Muzzle(b.Tracer == "plasma" ? "PLASMA_MUZZLE" : "BOLT_MUZZLE", gameObject, "MuzzleRight", b.Tracer == "heavy" ? 1.35f : row.Id == "HEAVY_BOLT_PISTOL" ? 1.1f : 1f);
             if (ShotTimes.Count < 4000) ShotTimes.Add(Time.time);
             AddRecoil(-b.RecoilUp, -b.RecoilUp * 1.4f, -b.RecoilSide, b.RecoilSide);
             if (!isAuthority) return;
@@ -109,7 +96,6 @@ namespace TitusDropsIn.States
             var body = characterBody;
             var bolter = b;
             bool plasma = b.Tracer == "plasma";
-            if (plasma) LoadPlasmaFx();
             bool burst = false;   // one detonation per bolt, however many things its hit test touches
             new BulletAttack
             {
@@ -118,13 +104,12 @@ namespace TitusDropsIn.States
                 damage = row.Damage * dmg, procCoefficient = row.ProcCoefficient, force = plasma ? 1200f : 600f,
                 falloffModel = BulletAttack.FalloffModel.None, maxDistance = row.Range, radius = plasma ? 0.7f : 0.4f, smartCollision = true,
                 isCrit = crit, damageColorIndex = DamageColorIndex.Default,
-                tracerEffectPrefab = plasma && plasmaTracer ? plasmaTracer : b.Tracer == "heavy" || plasma ? EntityStates.Commando.CommandoWeapon.FireBarrage.tracerEffectPrefab : EntityStates.Commando.CommandoWeapon.FirePistol2.tracerEffectPrefab,
-                hitEffectPrefab = plasma && plasmaHit ? plasmaHit : EntityStates.Commando.CommandoWeapon.FireBarrage.hitEffectPrefab,
+                tracerEffectPrefab = WarFx.Get(plasma ? "PLASMA_TRACER" : b.Tracer == "heavy" ? "HEAVY_TRACER" : "BOLT_TRACER"),
+                hitEffectPrefab = plasma ? null : WarFx.Get("BOLT_HIT")   /* (plasma bursts where it lands) */,
                 muzzleName = "MuzzleRight",
                 hitCallback = (BulletAttack ba, ref BulletAttack.BulletHit hit) =>
                 {
                     bool r = BulletAttack.defaultHitCallback(ba, ref hit);
-                    if (hit.hitHurtBox && hit.hitHurtBox.healthComponent) Probe.Hit("bolt");
                     // mass-reactive: the bolt bursts a moment after it strikes, flesh or wall
                     // (on the machine that fired: for a client's own Titus that is not the server, and the bolt's hit test runs only there;
                     // BlastAttack reports a client's hits to the server itself)
@@ -133,18 +118,6 @@ namespace TitusDropsIn.States
                 }
             }.Fire();
             characterBody.AddSpreadBloom(b.Bloom);
-        }
-
-        static GameObject plasmaTracer, plasmaHit, plasmaBurst; static bool plasmaFxLoaded;
-        static void LoadPlasmaFx()
-        {
-            if (plasmaFxLoaded) return;
-            plasmaFxLoaded = true;
-            GameObject L(string key) { try { return UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(key).WaitForCompletion(); } catch (System.Exception e) { Plugin.Log.LogWarning("plasma effect " + key + ": " + e.Message); return null; } }
-            plasmaTracer = L("RoR2/DLC1/Railgunner/TracerRailgunLight.prefab");
-            plasmaHit = L("RoR2/DLC1/Railgunner/ImpactRailgunLight.prefab");
-            // (Artificer's lightning burst filled the screen with arcs at two shots a second)
-            plasmaBurst = L("RoR2/DLC1/Railgunner/ImpactRailgun.prefab");
         }
 
         static System.Collections.IEnumerator Detonate(CharacterBody body, BolterRow b, Vector3 at, float dmg, bool crit)
@@ -160,21 +133,13 @@ namespace TitusDropsIn.States
                 damageType = plasma ? DamageType.IgniteOnHit : DamageType.Generic,
                 attackerFiltering = AttackerFiltering.NeverHitSelf
             }.Fire();
-            Probe.Hit(plasma ? "plasmaBurst" : "boltBlast");
-            if (result.hitCount > 0) Probe.Hit(plasma ? "plasmaBurstHit" : "boltBlastHit");
             if (plasma)
             {
                 Sounds.Play("PLASMA_HIT", at);
-                if (plasmaBurst) EffectManager.SpawnEffect(plasmaBurst, new EffectData { origin = at, scale = b.DetonationRadius }, true);
+                WarFx.Spawn("PLASMA_BLAST", at, b.DetonationRadius, default(Vector3), true);
                 yield break;
             }
-            if (!blastFxLoaded)
-            {
-                blastFxLoaded = true;
-                try { blastFx = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Common/VFX/OmniExplosionVFXQuick.prefab").WaitForCompletion(); }
-                catch (System.Exception e) { Plugin.Log.LogWarning("bolt blast effect: " + e.Message); }
-            }
-            if (blastFx) EffectManager.SpawnEffect(blastFx, new EffectData { origin = at, scale = b.DetonationRadius }, true);
+            WarFx.Spawn("BOLT_BLAST", at, Mathf.Max(1f, b.DetonationRadius), default(Vector3), true);
         }
 
         public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Skill;
@@ -226,7 +191,6 @@ namespace TitusDropsIn.States
             var esm = EntityStateMachine.FindByCustomName(body.gameObject, "Weapon");
             if (!esm || esm.state is ReloadBoltRifle) return false;
             bool ok = esm.SetInterruptState(new ReloadBoltRifle(), InterruptPriority.Skill);
-            if (ok) Probe.Hit("boltReloadKey");
             return ok;
         }
 
@@ -254,7 +218,6 @@ namespace TitusDropsIn.States
             }
             Row.Sfx(overheat ? b.OverheatSound : b.ReloadSound, characterBody);
             if (skillLocator && skillLocator.primary.stock == 0 && Random.value < 0.4f) Row.Voice(b.ReloadVoice, characterBody);
-            Probe.Hit(overheat ? "overheat" : "boltReloadStart");
         }
 
         public override void FixedUpdate()
@@ -263,7 +226,6 @@ namespace TitusDropsIn.States
             if (done || fixedAge < duration) return;
             done = true;
             Row.Sfx(b.ReloadDoneSound, characterBody);
-            Probe.Hit("boltReload");
             if (!isAuthority) return;
             if (skillLocator) skillLocator.primary.stock = skillLocator.primary.maxStock;
             outer.SetNextStateToMain();
@@ -309,7 +271,6 @@ namespace TitusDropsIn.States
     {
         public const float ComboWindow = 0.9f;   // seconds after a swing ends in which the next press continues the combo
         protected abstract string RowId { get; }
-        protected abstract string Probe0 { get; }          // test-mode counter: swings; Probe0 + "Hit": enemies hit
         protected abstract void Show(TitusVisual vis, float seconds);
         protected abstract int Combo(TitusVisual vis);     // which weapon's combo step (the two weapons keep their own)
         protected abstract void SetCombo(TitusVisual vis, int step, float time);
@@ -344,8 +305,6 @@ namespace TitusDropsIn.States
             // game would otherwise take the same press again for a second swing
             if (isAuthority && inputBank && inputBank.skill2.down) inputBank.skill2.hasPressBeenClaimed = true;
             if (step == 0) Row.Voice(row.Voice, characterBody);
-            Probe.Hit(Probe0 + "Swing");
-            if (Allies.IsMeleeOnly(characterBody)) Probe.Hit("guardSwing");
         }
 
         public override void FixedUpdate()
@@ -394,10 +353,7 @@ namespace TitusDropsIn.States
             if (!NetworkServer.active) return;
             Strike(last, out float mul, out DamageType type);
             int hits = Melee.Hit(characterBody, transform.position + Vector3.up * 1.1f, GetAimRay().direction, row.Range, 75f,
-                row.Damage * mul * damageStat, row.ProcCoefficient, RollCrit(), type, Force);
-            for (int k = 0; k < hits; k++) Probe.Hit(Probe0);
-            if (hits > 0 && Allies.IsMeleeOnly(characterBody)) Probe.Hit("guardSwingHit");
-            if (last && hits > 0) Probe.Hit(Probe0 + "Finisher");
+                row.Damage * mul * damageStat, row.ProcCoefficient, RollCrit(), type, Force, row.Id == "CHAINSWORD" ? "chain" : row.Id == "KNIFE" ? "" : "power");
         }
 
         /// <summary>
@@ -438,7 +394,7 @@ namespace TitusDropsIn.States
                 search.RefreshCandidates();
                 foreach (var h in search.GetResults()) if (h && h.healthComponent && h.healthComponent.alive) return true;
             }
-            catch { }
+            catch (System.Exception e) { Plugin.Once("looking for a melee target", e); }
             return false;
         }
 
@@ -450,7 +406,6 @@ namespace TitusDropsIn.States
     public sealed class ChainswordFlurry : MeleeCombo
     {
         protected override string RowId => "CHAINSWORD";
-        protected override string Probe0 => "chainsword";
         protected override void Show(TitusVisual vis, float seconds) => vis.ShowSword(seconds);
         protected override int Combo(TitusVisual vis) => vis.ComboStep;
         protected override float ComboEnded(TitusVisual vis) => vis.ComboTime;
@@ -462,7 +417,6 @@ namespace TitusDropsIn.States
     public sealed class KnifeSlash : MeleeCombo
     {
         protected override string RowId => "KNIFE";
-        protected override string Probe0 => "knife";
         protected override void Show(TitusVisual vis, float seconds) => vis.ShowKnife(seconds);
         protected override int Combo(TitusVisual vis) => vis.KnifeStep;
         protected override float ComboEnded(TitusVisual vis) => vis.KnifeTime;
@@ -478,7 +432,6 @@ namespace TitusDropsIn.States
     public sealed class PowerSwordSlash : MeleeCombo
     {
         protected override string RowId => "POWER_SWORD";
-        protected override string Probe0 => "powerSword";
         protected override void Show(TitusVisual vis, float seconds) => vis.ShowPowerSword(seconds);
         protected override int Combo(TitusVisual vis) => vis.PowerStep;
         protected override float ComboEnded(TitusVisual vis) => vis.PowerTime;
@@ -496,9 +449,7 @@ namespace TitusDropsIn.States
     /// </summary>
     public sealed class ThunderHammerSmash : MeleeCombo
     {
-        static GameObject slamFx; static bool slamFxLoaded;
         protected override string RowId => "THUNDER_HAMMER";
-        protected override string Probe0 => "hammer";
         protected override void Show(TitusVisual vis, float seconds) => vis.ShowHammer(seconds);
         protected override int Combo(TitusVisual vis) => vis.HammerStep;
         protected override float ComboEnded(TitusVisual vis) => vis.HammerTime;
@@ -511,14 +462,8 @@ namespace TitusDropsIn.States
             Vector3 fwd = GetAimRay().direction; fwd.y = 0f; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
             Vector3 at = (characterBody ? characterBody.footPosition : transform.position) + fwd * 2f;
             Row.Sfx("HAMMER_SLAM", characterBody);
-            if (!slamFxLoaded)
-            {
-                slamFxLoaded = true;
-                try { slamFx = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>("RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab").WaitForCompletion(); }
-                catch (System.Exception e) { Plugin.Log.LogWarning("hammer slam effect: " + e.Message); }
-            }
-            if (slamFx) EffectManager.SpawnEffect(slamFx, new EffectData { origin = at, scale = row.ShockRadius }, false);
-            Probe.Hit("hammerSlam");
+            WarFx.Spawn("GROUND_SLAM", at, row.ShockRadius);
+            WarFx.Spawn("POWER_BLAST", at + Vector3.up * 0.6f, row.ShockRadius * 0.6f);
             if (!NetworkServer.active) return;
             var result = new BlastAttack
             {
@@ -527,7 +472,6 @@ namespace TitusDropsIn.States
                 bonusForce = Vector3.up * 700f, falloffModel = BlastAttack.FalloffModel.None, damageType = DamageType.Stun1s,
                 damageColorIndex = DamageColorIndex.Default, attackerFiltering = AttackerFiltering.NeverHitSelf
             }.Fire();
-            for (int k = 0; k < result.hitCount; k++) Probe.Hit("hammerShock");
         }
     }
 
@@ -537,9 +481,7 @@ namespace TitusDropsIn.States
     /// </summary>
     public sealed class PowerFistPunch : MeleeCombo
     {
-        static GameObject blastFx; static bool fxLoaded;
         protected override string RowId => "POWER_FIST";
-        protected override string Probe0 => "fist";
         protected override void Show(TitusVisual vis, float seconds) => vis.ShowPowerFist(seconds);
         protected override int Combo(TitusVisual vis) => vis.FistStep;
         protected override float ComboEnded(TitusVisual vis) => vis.FistTime;
@@ -555,14 +497,7 @@ namespace TitusDropsIn.States
             if (!last || row.ShockRadius <= 0f) return;
             Vector3 fwd = GetAimRay().direction; fwd.y = 0f; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
             Vector3 at = (characterBody ? characterBody.corePosition : transform.position) + fwd * 1.8f;
-            if (!fxLoaded)
-            {
-                fxLoaded = true;
-                try { blastFx = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab").WaitForCompletion(); }
-                catch (System.Exception e) { Plugin.Log.LogWarning("power fist effect: " + e.Message); }
-            }
-            if (blastFx) EffectManager.SpawnEffect(blastFx, new EffectData { origin = at, scale = row.ShockRadius }, false);
-            Probe.Hit("fistField");
+            WarFx.Spawn("POWER_BLAST", at, row.ShockRadius * 0.7f);
             if (!NetworkServer.active) return;
             var result = new BlastAttack
             {
@@ -571,7 +506,6 @@ namespace TitusDropsIn.States
                 bonusForce = Vector3.up * 900f, falloffModel = BlastAttack.FalloffModel.None, damageType = DamageType.Stun1s,
                 damageColorIndex = DamageColorIndex.Default, attackerFiltering = AttackerFiltering.NeverHitSelf
             }.Fire();
-            for (int k = 0; k < result.hitCount; k++) Probe.Hit("fistShock");
         }
     }
 
@@ -593,7 +527,6 @@ namespace TitusDropsIn.States
             Row.Voice(row.Voice, characterBody);
             if (NetworkServer.active) characterBody.AddTimedBuff(RoR2Content.Buffs.HiddenInvincibility, duration + 0.05f);
             Legion.OnRoll(characterBody);
-            Probe.Hit("roll");
         }
 
         public override void FixedUpdate()
@@ -726,6 +659,14 @@ namespace TitusDropsIn.States
             if (paired) { var tv = target.healthComponent ? TyranidVisual.Of(target.healthComponent.body) : null; if (tv && tv.Player) tv.Player.HitStop(Hold, Rate); }
             Footwork.Of(characterBody)?.Impact(execute ? 1.3f : 0.9f);
             Footwork.Shake(target.transform.position, execute ? 0.9f : 0.5f, 15f, 0.25f);
+            // blood or sparks where the weapon goes in (an executed enemy bleeds twice as much)
+            var victim = target.healthComponent ? target.healthComponent.body : null;
+            if (!victim) return;
+            Vector3 from = characterBody.corePosition, into = target.transform.position - from; into.y *= 0.5f;
+            if (into.sqrMagnitude < 0.01f) into = transform.forward;
+            Vector3 at = target.collider ? target.collider.ClosestPoint(from) : target.transform.position;
+            WarFx.Blow(victim, at, into.normalized, LastWeapon == "CHAINSWORD" ? "chain" : LastWeapon == "KNIFE" ? "" : "power", false, execute ? 1.7f : 1.2f);
+            if (execute) WarFx.Blow(victim, Vector3.Lerp(at, target.transform.position, 0.6f), (into.normalized + Vector3.up).normalized, "", false, 1.3f);
         }
 
         void Strike()
@@ -758,7 +699,7 @@ namespace TitusDropsIn.States
     /// <summary>Server-side melee: every enemy hurtbox in a forward cone, one hit per body.</summary>
     public static class Melee
     {
-        public static int Hit(CharacterBody attacker, Vector3 origin, Vector3 forward, float range, float halfAngle, float damage, float proc, bool crit, DamageTypeCombo type, float force)
+        public static int Hit(CharacterBody attacker, Vector3 origin, Vector3 forward, float range, float halfAngle, float damage, float proc, bool crit, DamageTypeCombo type, float force, string weapon = "")
         {
             forward.y = 0; forward.Normalize();
             var seen = new HashSet<HealthComponent>();
@@ -783,9 +724,10 @@ namespace TitusDropsIn.States
                 Legion.AfterMelee(attacker, Mathf.Max(0f, before - hb.healthComponent.combinedHealth));
                 GlobalEventManager.instance.OnHitEnemy(di, hb.healthComponent.gameObject);
                 GlobalEventManager.instance.OnHitAll(di, hb.healthComponent.gameObject);
+                // where the blow meets him, seen by every player (a sweep through a swarm: the first few)
+                if (n < 5) WarFx.Blow(hb.healthComponent.body, col.ClosestPoint(origin + forward * 0.5f), forward, weapon, true);
                 n++;
             }
-            if (n > 0) EffectManager.SimpleImpactEffect(EntityStates.Commando.CommandoWeapon.FirePistol2.hitEffectPrefab, origin + forward * 1.5f, -forward, true);   // (server-side: sent to every player)
             return n;
         }
     }

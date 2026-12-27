@@ -109,6 +109,7 @@ namespace TitusDropsIn
                 var batch = g.ToList();
                 try { BuildSm2Model(batch, max, lod, placeholder, built); }
                 catch (Exception e) { foreach (var r in batch) Drop(r, "SM2 model " + r.Model + ": " + e.Message); }
+                Content.Tidy(1100);
             }
             // --- Dawn of War II: rigid one-bone pieces
             var dow2 = rows.Where(r => r.Source == "dow2").ToList();
@@ -245,7 +246,7 @@ namespace TitusDropsIn
             var model = Dow2Model.Load(r.Model);
             var res = Dow2Model.Build(model, null, new Dow2Model.BuildOptions { Textures = false, Rigid = false, Template = Sm2Model.Template });
             var bones = List(r.Bones);
-            var pieces = new List<(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<int> tri, string dif, string team)>();
+            var pieces = new List<(List<Vector3> v, List<Vector3> n, List<Vector2> uv, List<int> tri, string dif, string team, string badges, string glow)>();
             Vector3? srcBone = null;
             try
             {
@@ -264,7 +265,7 @@ namespace TitusDropsIn
                         keep[i] = b && bones.Contains(b.name) ? 0 : -1;
                         if (keep[i] == 0 && srcBone == null) srcBone = Flip(res.Root.transform.InverseTransformPoint(b.position));
                     }
-                    var p = (v: new List<Vector3>(), n: new List<Vector3>(), uv: new List<Vector2>(), tri: new List<int>(), dif: (string)null, team: (string)null);
+                    var p = (v: new List<Vector3>(), n: new List<Vector3>(), uv: new List<Vector2>(), tri: new List<int>(), dif: (string)null, team: (string)null, badges: (string)null, glow: (string)null);
                     for (int k = 0; k + 2 < tris.Length; k += 3)
                     {
                         int a = tris[k], b = tris[k + 1], c = tris[k + 2];
@@ -282,7 +283,7 @@ namespace TitusDropsIn
                     UnityEngine.Object.DestroyImmediate(baked);
                     if (p.tri.Count == 0) continue;
                     var bm = res.Materials.FirstOrDefault(m => m.Unity == smr.sharedMaterial);
-                    p.dif = bm?.Diffuse; p.team = bm?.Team;
+                    p.dif = bm?.Diffuse; p.team = bm?.Team; p.badges = Dow2Unit.BadgesOf(bm?.Source); p.glow = bm?.Emissive;
                     if (p.dif == null) continue;
                     pieces.Add(p);
                 }
@@ -374,7 +375,7 @@ namespace TitusDropsIn
                 smr.updateWhenOffscreen = false;
                 smr.sharedMaterial = Sm2Model.Template;
                 var tag = go.AddComponent<TitusPart>();
-                tag.Option = r.Id; tag.Dow2Diffuse = p.dif; tag.Dow2Team = p.team;
+                tag.Option = r.Id; tag.Dow2Field = r.Dow2Field; tag.Dow2Diffuse = p.dif; tag.Dow2Team = p.team; tag.Dow2Badges = p.badges; tag.Dow2Glow = p.glow;
                 Stats.Meshes++; Stats.Triangles += tri.Length / 3;
             }
             root.SetActive(false);
@@ -474,6 +475,8 @@ namespace TitusDropsIn
         }
 
         /// <summary>Puts a slot's choice into the local player's Loadout (saved with the profile and networked by the game).</summary>
+        /// <summary>Counts the picks made on this machine: worn at once, without waiting for the next look at the Loadout.</summary>
+        public static int Changes;
         public static void Push(Slot s, int index)
         {
             var prof = LocalUserManager.GetFirstLocalUser()?.userProfile;
@@ -486,7 +489,7 @@ namespace TitusDropsIn
                 prof.CopyLoadout(lo);
                 if (lo.bodyLoadoutManager.GetSkillVariant(TitusIndex, si) == (uint)index) return;
                 lo.bodyLoadoutManager.SetSkillVariant(TitusIndex, si, (uint)index);
-                prof.SetLoadout(lo);
+                prof.SetLoadout(lo); Changes++;
             }
             finally { Loadout.ReturnInstance(lo); }
         }
@@ -525,15 +528,15 @@ namespace TitusDropsIn
         public static void PushAll() { foreach (var s in Slots) if (s.Cfg != null) Push(s, Current(s)); }
 
         // ------------------------------------------------------------------------------------------------ paint
-        public struct Look { public string Id; public Color Primary, Secondary, DecalTint; public string Decal; public bool Own; }
+        public struct Look { public string Id; public Color Primary, Secondary, DecalTint; public string Decal, Badge; public bool Own; }
         static Color Rgb(Vector3 v) => new Color(v.x / 255f, v.y / 255f, v.z / 255f, 1f);
         public static Look LookOf(string id)
         {
             var sk = Sheets.Skins.FirstOrDefault(r => r.Id == id);
             var sv = Sheets.Survivor[0];
             return sk == null
-                ? new Look { Id = "DEFAULT", Primary = Rgb(sv.PaintPrimary), Secondary = Rgb(sv.PaintSecondary), Decal = sv.PaintDecal, DecalTint = Rgb(sv.PaintDecalTint), Own = true }
-                : new Look { Id = sk.Id, Primary = Rgb(sk.Primary), Secondary = Rgb(sk.Secondary), Decal = sk.Decal, DecalTint = Rgb(sk.DecalTint) };
+                ? new Look { Id = "DEFAULT", Primary = Rgb(sv.PaintPrimary), Secondary = Rgb(sv.PaintSecondary), Decal = sv.PaintDecal, DecalTint = Rgb(sv.PaintDecalTint), Badge = sv.PaintBadge, Own = true }
+                : new Look { Id = sk.Id, Primary = Rgb(sk.Primary), Secondary = Rgb(sk.Secondary), Decal = sk.Decal, DecalTint = Rgb(sk.DecalTint), Badge = sk.Badge };
         }
 
         static readonly Dictionary<(string, string), Material> paints = new Dictionary<(string, string), Material>();
@@ -544,7 +547,7 @@ namespace TitusDropsIn
         public static Material Paint(TitusPart tag, Look look)
         {
             bool dow2 = !string.IsNullOrEmpty(tag.Dow2Diffuse);   // (a copied component holds "" where it had null)
-            string key = dow2 ? "dow2|" + tag.Dow2Diffuse : tag.Tex;
+            string key = dow2 ? "dow2|" + tag.Dow2Diffuse + "|" + tag.Dow2Badges + "|" + tag.Dow2Field : tag.Tex;
             if (paints.TryGetValue((key, look.Id), out var have)) return have;
             Material m = null;
             int max = (int)Sheets.Survivor[0].TextureMax;
@@ -552,9 +555,15 @@ namespace TitusDropsIn
             {
                 if (dow2)
                 {
-                    var tc = new Dow2Unit.TeamColours { Primary = look.Primary, Secondary = look.Secondary, Trim = look.Secondary };
-                    Texture tex = !string.IsNullOrEmpty(tag.Dow2Team) ? (Texture)Dow2Unit.TintedDiffuse(tag.Dow2Diffuse, tag.Dow2Team, 1024, tc) : Dow2Dds.Load(tag.Dow2Diffuse, 1024, false);
+                    // (a backpack is all in the plate's colour, and is painted twice as bright as the armour its picture is shared with)
+                    bool whole = tag.Dow2Field == "whole";
+                    var plate = whole ? new Color(look.Primary.r * 0.42f, look.Primary.g * 0.42f, look.Primary.b * 0.42f) : look.Primary;
+                    var tc = new Dow2Unit.TeamColours { Primary = plate, Trim = whole ? plate : look.Secondary, Badge = look.Badge,
+                        Secondary = whole || tag.Dow2Field == "plate" ? plate : tag.Dow2Field == "sergeant" && look.Own ? new Color(0.46f, 0.07f, 0.055f) : look.Secondary };
+                    Texture tex = !string.IsNullOrEmpty(tag.Dow2Team) || !string.IsNullOrEmpty(tag.Dow2Badges) ? (Texture)Dow2Unit.TintedDiffuse(tag.Dow2Diffuse, string.IsNullOrEmpty(tag.Dow2Team) ? null : tag.Dow2Team, 1024, tc, tag.Dow2Badges) : Dow2Dds.Load(tag.Dow2Diffuse, 1024, false);
                     m = Sm2Model.MakeMaterial("custom_" + System.IO.Path.GetFileNameWithoutExtension(tag.Dow2Diffuse) + "_" + look.Id, tex);
+                    Dow2Unit.Face(m, tag.Dow2Diffuse);
+                    Dow2Unit.Glow(m, tag.Dow2Diffuse, tag.Dow2Glow, 1024);
                 }
                 else if (OtherDecal.Contains(tag.Tex)) m = null;
                 else if (PauldronDecal.Contains(tag.Tex))
@@ -566,8 +575,13 @@ namespace TitusDropsIn
                         else m = null;
                     }
                 }
+                else if (look.Own && Pct.Exists(tag.Tex) && Pct.Exists(tag.Tex + "_cc") && Skins.IsBlue(Pct.Load(tag.Tex, max, false), Pct.Load(tag.Tex + "_cc", max, true)))
+                    m = Sm2Model.DefaultMaterial(tag.Tex, max, Stats);   // (SM2 keeps its parts in Ultramarines paint: nothing to paint over)
                 else if (Pct.Exists(tag.Tex) && Pct.Exists(tag.Tex + "_cc"))
+                {
                     m = Sm2Model.MakeMaterial("custom_" + tag.Tex + "_" + look.Id, Skins.Paint(Pct.Load(tag.Tex, max, false), Pct.Load(tag.Tex + "_cc", max, true), look.Primary, look.Secondary));
+                    Sm2Model.Relief(m, tag.Tex, max, -1, Stats);
+                }
                 else
                 {
                     // no colour mask (Titus's own pieces): his Ultramarines blue, turned to the chapter colour on a chapter skin
@@ -576,6 +590,7 @@ namespace TitusDropsIn
                 }
             }
             catch (Exception e) { Plugin.Log.LogWarning($"Titus armour paint {key} ({look.Id}): {e.Message}"); m = null; }
+            if (m && m.name.StartsWith("SM2_custom_")) EdgeLight.On(m, EdgeLight.For(look.Primary) * (tag.Dow2Field == "whole" ? 0.5f : 1f));
             paints[(key, look.Id)] = m;
             return m;
         }
@@ -584,7 +599,7 @@ namespace TitusDropsIn
     /// <summary>Marks a mesh of a customisation piece: whose it is and what it is drawn with.</summary>
     public sealed class TitusPart : MonoBehaviour
     {
-        public string Option, Tex, Dow2Diffuse, Dow2Team;
+        public string Option, Tex, Dow2Diffuse, Dow2Team, Dow2Badges, Dow2Glow, Dow2Field;
         public bool Yield;
     }
 
@@ -607,7 +622,7 @@ namespace TitusDropsIn
         readonly Dictionary<string, int> want = new Dictionary<string, int>();
         CharacterModel cm; CharacterModel.RendererInfo[] lastInfos; bool dirty;
         TitusArmour.Look look; bool lookSet;
-        float nextRead;
+        float nextRead, hurry; int seen;
         CharacterSelectSurvivorPreviewDisplayController previewCtl;
         RoR2.SurvivorMannequins.SurvivorMannequinSlotController slotCtl;
 
@@ -641,9 +656,10 @@ namespace TitusDropsIn
             if (own == null) Init();
             if (!lookSet) { look = TitusArmour.LookOf(LookId); lookSet = true; }
             if (!cm) cm = GetComponentInParent<CharacterModel>();
-            if (Time.unscaledTime >= nextRead)
+            if (Time.unscaledTime >= nextRead || seen != TitusArmour.Changes)
             {
-                nextRead = Time.unscaledTime + (IsDisplay ? 0.2f : 0.5f);
+                if (seen != TitusArmour.Changes) { seen = TitusArmour.Changes; hurry = Time.unscaledTime + 1f; }   // (his player's Loadout may take a moment to come round)
+                nextRead = Time.unscaledTime + (Time.unscaledTime < hurry ? 0.05f : IsDisplay ? 0.2f : 0.5f);
                 Want();
                 foreach (var s in TitusArmour.Slots)
                 {
@@ -771,9 +787,9 @@ namespace TitusDropsIn
     public sealed class TitusArmourWindow : MonoBehaviour
     {
         public bool Open { get; private set; }
-        Rect win = new Rect(0, 0, 560, 10); bool placed;
+        Rect win = new Rect(0, 0, 610, 10); bool placed;
         float yaw; string note = "";
-        GUIStyle mid, frame; Texture2D frameTex;
+        GUIStyle mid, frame, button, arrow, text, small, title, track, thumb; Texture2D frameTex;
         RectTransform blocker;
 
         public void Show(bool on) { if (Open == on) return; Open = on; if (!on) Turn(0f); if (blocker && !on) blocker.gameObject.SetActive(false); }
@@ -825,30 +841,98 @@ namespace TitusDropsIn
             if (!Open)
             {
                 // beside Ready (the panels left and right are full of the game's own buttons)
-                if (GUI.Button(new Rect(w * 0.555f, h * 0.845f, 210f, 44f), "Customize Titus")) Show(true);
+                Frame();
+                var at = new Rect(w * 0.555f, h * 0.845f, 230f, 48f);
+                bool own = Lettering.Usable, hit = GUI.Button(at, own ? "" : "CUSTOMIZE TITUS", button);
+                if (own) Lettering.Draw(at, "CUSTOMIZE TITUS", 17, Parchment, TextAnchor.MiddleCenter);
+                if (hit) Show(true);
             }
             else
             {
                 // over the survivor's description text, clear of the character and the artifact toggles
                 if (!placed) { win.x = Mathf.Max(20f, w * 0.06f); win.y = h * 0.39f; placed = true; }
-                win = GUILayout.Window(0x7171A5, win, Draw, "Customize Titus  (drag to move)", Frame());
+                win = GUILayout.Window(0x7171A5, win, Draw, GUIContent.none, Frame());
                 if (Open && Event.current.type == EventType.Repaint) Block(new Rect(win.x * k, win.y * k, win.width * k, win.height * k));
             }
             GUI.matrix = keep;
         }
 
-        /// <summary>A solid dark window with a thin gold edge (Unity's own is see-through: the survivor's description showed through the names).</summary>
+        static Texture2D Plate(int n, int edge, Color top, Color bottom, Color metal, bool rivets)
+        {
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                int e = Mathf.Min(Mathf.Min(x, n - 1 - x), Mathf.Min(y, n - 1 - y));
+                Color c = Color.Lerp(bottom, top, y / (n - 1f));
+                if (e < edge)
+                {
+                    // a bevelled metal edge: lit from above, dark on its lines
+                    float k = e == 0 || e == edge - 1 ? 0.35f : y > n / 2 && n - 1 - y == e ? 1.2f : y == e ? 0.6f : 0.85f;
+                    c = new Color(metal.r * k, metal.g * k, metal.b * k, 1f);
+                }
+                else if (e == edge) c = Color.Lerp(c, Color.black, 0.45f);
+                if (rivets)
+                {
+                    float rx = Mathf.Min(x, n - 1 - x) - (edge + 5f), ry = Mathf.Min(y, n - 1 - y) - (edge + 5f), r = Mathf.Sqrt(rx * rx + ry * ry);
+                    if (r < 2.6f) { float k = 0.75f + 0.12f * (y > n / 2 ? ry * -1f : ry); c = new Color(metal.r * k, metal.g * k, metal.b * k, 1f); }
+                }
+                t.SetPixel(x, y, c);
+            }
+            t.Apply(); return t;
+        }
+        static readonly Color Brass = new Color(0.78f, 0.62f, 0.3f), Parchment = new Color(0.93f, 0.88f, 0.74f);
+        static void All(GUIStyle s, Color c) { foreach (var st in new[] { s.normal, s.onNormal, s.focused, s.onFocused, s.active, s.onActive, s.hover, s.onHover }) st.textColor = c; }
+
+        /// <summary>The menu's look: blue ceramite plates in brass, parchment lettering in the game's own typeface.</summary>
+        /// <summary>A line of the window: in Space Marine 2's lettering where it can be drawn (Lettering), else in the plain one.</summary>
+        static void Words(string t, GUIStyle st, params GUILayoutOption[] size)
+        {
+            if (!Lettering.Usable) { GUILayout.Label(t, st, size); return; }
+            Write(GUILayoutUtility.GetRect(GUIContent.none, st, size), t, st, st.normal.textColor);
+        }
+        /// <summary>A line as wide as the window, as tall as it needs.</summary>
+        static void Para(string t, GUIStyle st)
+        {
+            if (!Lettering.Usable) { GUILayout.Label(t, st); return; }
+            var r = GUILayoutUtility.GetRect(GUIContent.none, st, GUILayout.ExpandWidth(true), GUILayout.Height(Lettering.Height(t, st.fontSize, 620f)));
+            Lettering.Draw(r, t, st.fontSize, st.normal.textColor, st.alignment, true);
+        }
+        static bool Press(string t, GUIStyle st, bool held, params GUILayoutOption[] size)
+        {
+            string shown = Lettering.Usable ? "" : t;
+            bool hit = held ? GUILayout.RepeatButton(shown, st, size) : GUILayout.Button(shown, st, size);
+            if (shown.Length == 0) Write(GUILayoutUtility.GetLastRect(), t, st, st.normal.textColor);
+            return hit;
+        }
+        /// <summary>A name over its small second line, or one line.</summary>
+        static void Write(Rect r, string t, GUIStyle st, Color c)
+        {
+            int cut = t.IndexOf("\n<size=12>", StringComparison.Ordinal);
+            if (cut < 0) { Lettering.Draw(r, t, st.fontSize, c, st.alignment); return; }
+            float up = r.height * 0.58f;
+            Lettering.Draw(new Rect(r.x, r.y, r.width, up), t.Substring(0, cut), st.fontSize, c, st.alignment);
+            Lettering.Draw(new Rect(r.x, r.y + up, r.width, r.height - up), t.Substring(cut + 10).Replace("</size>", ""), 12, new Color(c.r, c.g, c.b, 0.7f), st.alignment);
+        }
+
         GUIStyle Frame()
         {
             if (frame != null && frameTex) return frame;
-            const int n = 16;
-            frameTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                    frameTex.SetPixel(x, y, x == 0 || y == 0 || x == n - 1 || y == n - 1 ? new Color(0.72f, 0.6f, 0.32f, 1f) : new Color(0.05f, 0.06f, 0.1f, 1f));
-            frameTex.Apply();
-            frame = new GUIStyle(GUI.skin.window) { border = new RectOffset(2, 2, 2, 2), padding = new RectOffset(12, 12, 26, 10), contentOffset = new Vector2(0f, -20f) };
-            foreach (var st in new[] { frame.normal, frame.onNormal, frame.focused, frame.onFocused, frame.active, frame.onActive, frame.hover, frame.onHover }) { st.background = frameTex; st.textColor = new Color(0.95f, 0.88f, 0.65f); }
+            frameTex = Plate(64, 5, new Color(0.07f, 0.12f, 0.24f), new Color(0.03f, 0.05f, 0.1f), Brass, true);
+            frame = new GUIStyle { border = new RectOffset(16, 16, 16, 16), padding = new RectOffset(20, 20, 14, 14) };
+            foreach (var st in new[] { frame.normal, frame.onNormal, frame.focused, frame.onFocused, frame.active, frame.onActive, frame.hover, frame.onHover }) st.background = frameTex;
+            Texture2D up = Plate(32, 3, new Color(0.13f, 0.24f, 0.5f), new Color(0.06f, 0.12f, 0.28f), Brass, false), over = Plate(32, 3, new Color(0.22f, 0.38f, 0.74f), new Color(0.11f, 0.2f, 0.44f), new Color(1f, 0.84f, 0.48f), false),
+                down = Plate(32, 3, new Color(0.04f, 0.08f, 0.18f), new Color(0.08f, 0.15f, 0.32f), Brass, false);
+            button = new GUIStyle { border = new RectOffset(6, 6, 6, 6), padding = new RectOffset(10, 10, 6, 6), margin = new RectOffset(3, 3, 3, 3), alignment = TextAnchor.MiddleCenter, fontSize = 17, richText = true };
+            All(button, Parchment);
+            button.normal.background = button.onNormal.background = button.focused.background = up; button.hover.background = button.onHover.background = over; button.active.background = button.onActive.background = down;
+            arrow = new GUIStyle(button) { fontSize = 19, padding = new RectOffset(4, 4, 4, 4) };
+            text = new GUIStyle { fontSize = 16, richText = true, wordWrap = true, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(3, 3, 3, 3) }; All(text, Brass);
+            mid = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter }; All(mid, Parchment);
+            small = new GUIStyle(text) { fontSize = 13, alignment = TextAnchor.MiddleCenter }; All(small, new Color(0.7f, 0.72f, 0.76f));
+            title = new GUIStyle(mid) { fontSize = 24, padding = new RectOffset(0, 0, 2, 10) }; All(title, new Color(1f, 0.86f, 0.52f));
+            track = new GUIStyle { border = new RectOffset(6, 6, 6, 6), fixedHeight = 14f, margin = new RectOffset(6, 6, 14, 6) }; track.normal.background = down;
+            thumb = new GUIStyle { border = new RectOffset(6, 6, 6, 6), fixedHeight = 22f, fixedWidth = 14f, margin = new RectOffset(0, 0, 0, 0), overflow = new RectOffset(0, 0, 4, 4) };
+            thumb.normal.background = up; thumb.hover.background = thumb.active.background = over;
             return frame;
         }
 
@@ -862,35 +946,35 @@ namespace TitusDropsIn
 
         void Draw(int id)
         {
-            if (mid == null) mid = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+            Words("THE ARMOURY OF TITUS", title, GUILayout.Height(40f), GUILayout.ExpandWidth(true));
             foreach (var s in TitusArmour.Slots)
             {
                 if (s.Usable < 2) continue;
                 int cur = TitusArmour.Current(s);
                 var o = s.Options[cur];
                 GUILayout.BeginHorizontal();
-                GUILayout.Label(s.Row.Name, GUILayout.Width(120f));
-                if (GUILayout.Button("<", GUILayout.Width(30f))) Pick(s, Step(s, cur, -1));
-                GUILayout.Label($"{o.Name}\n<size=10>{(o.Available ? s.Options.Take(cur + 1).Count(x => x.Available) + "/" + s.Usable : "not in this install: his own piece is worn")}</size>", mid, GUILayout.Width(300f));
-                if (GUILayout.Button(">", GUILayout.Width(30f))) Pick(s, Step(s, cur, 1));
-                if (GUILayout.Button("Reset", GUILayout.Width(55f))) Pick(s, 0);
+                Words(s.Row.Name, text, GUILayout.Width(140f), GUILayout.Height(40f));
+                if (Press("<", arrow, false, GUILayout.Width(36f), GUILayout.Height(36f))) Pick(s, Step(s, cur, -1));
+                Words($"{o.Name}\n<size=12>{(o.Available ? s.Options.Take(cur + 1).Count(x => x.Available) + "/" + s.Usable : "not in this install: his own piece is worn")}</size>", mid, GUILayout.Width(310f), GUILayout.Height(40f));
+                if (Press(">", arrow, false, GUILayout.Width(36f), GUILayout.Height(36f))) Pick(s, Step(s, cur, 1));
+                if (Press("RESET", button, false, GUILayout.Width(74f), GUILayout.Height(36f))) Pick(s, 0);
                 GUILayout.EndHorizontal();
             }
             GUILayout.Space(6f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Turn", GUILayout.Width(40f));
-            if (GUILayout.RepeatButton("<<", GUILayout.Width(40f))) Turn(Mathf.Repeat(yaw + 180f - 90f * Time.unscaledDeltaTime, 360f) - 180f);
-            float y = GUILayout.HorizontalSlider(yaw, -180f, 180f, GUILayout.Width(330f));
+            Words("Turn", text, GUILayout.Width(52f), GUILayout.Height(36f));
+            if (Press("<<", arrow, true, GUILayout.Width(44f), GUILayout.Height(36f))) Turn(Mathf.Repeat(yaw + 180f - 90f * Time.unscaledDeltaTime, 360f) - 180f);
+            float y = GUILayout.HorizontalSlider(yaw, -180f, 180f, track, thumb, GUILayout.Width(340f));
             if (!Mathf.Approximately(y, yaw)) Turn(y);
-            if (GUILayout.RepeatButton(">>", GUILayout.Width(40f))) Turn(Mathf.Repeat(yaw + 180f + 90f * Time.unscaledDeltaTime, 360f) - 180f);
-            if (GUILayout.Button("Front", GUILayout.Width(55f))) Turn(0f);
+            if (Press(">>", arrow, true, GUILayout.Width(44f), GUILayout.Height(36f))) Turn(Mathf.Repeat(yaw + 180f + 90f * Time.unscaledDeltaTime, 360f) - 180f);
+            if (Press("FRONT", button, false, GUILayout.Width(74f), GUILayout.Height(36f))) Turn(0f);
             GUILayout.EndHorizontal();
-            if (note.Length > 0) GUILayout.Label("<size=11>" + note + "</size>");
+            Para(note.Length > 0 ? note : " ", small);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Reset all")) { foreach (var s in TitusArmour.Slots) if (s.Options.Count > 1) TitusArmour.Set(s, 0); note = "Back to his own armour."; }
-            if (GUILayout.Button("Close")) Show(false);
+            if (Press("RESET ALL", button, false, GUILayout.Height(38f))) { foreach (var s in TitusArmour.Slots) if (s.Options.Count > 1) TitusArmour.Set(s, 0); note = "Back to his own armour."; }
+            if (Press("CLOSE", button, false, GUILayout.Height(38f))) Show(false);
             GUILayout.EndHorizontal();
-            GUILayout.Label("<size=10>Saved in the config (section 08 Titus Armour) and in your Loadout, so other players see it too. Chapter colours come from the skin.</size>");
+            Para("Your choices are saved, and other players see them. With a controller, choose the same pieces in the Loadout tab. Chapter colours come from the skin. Drag this window to move it.", small);
             GUI.DragWindow();
         }
 

@@ -111,7 +111,7 @@
     {
       "id": "VICTRIX_I",
       "name": "Victrix Guard Aethon",
-      "subtitle": "Honour Guard of the Lord Macragge",
+      "subtitle": "Honour Guard of Lord Macragge",
       "model": "cc_sm_constructor_victrix_guard",
       "include": "*",
       "exclude": "_SIM",
@@ -148,7 +148,7 @@
     {
       "id": "VICTRIX_II",
       "name": "Victrix Guard Cassius",
-      "subtitle": "Honour Guard of the Lord Macragge",
+      "subtitle": "Honour Guard of Lord Macragge",
       "model": "cc_sm_constructor_victrix_guard",
       "include": "*",
       "exclude": "_SIM",

@@ -33,6 +33,9 @@
     "spawnSound",
     "deathSound",
     "hitSound",
+    "gruntSound",
+    "swingSound",
+    "blowSound",
     "color",
     "flying",
     "scale",
@@ -75,7 +78,11 @@
     "dow2Wargear",
     "teamPrimary",
     "teamSecondary",
-    "teamTrim"
+    "teamTrim",
+    "spotVoice",
+    "killVoice",
+    "stepSound",
+    "teamBadge"
   ],
   "rows": [
     {
@@ -111,6 +118,9 @@
       "spawnSound": "TERM_SCREAM",
       "deathSound": "TERM_DEATH",
       "hitSound": "TERM_HIT",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.55,
         0.3,
@@ -139,10 +149,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "termagant_run_right_3_termagant",
-      "runRightSpeedRef": 3.37,
       "runBackClip": "termagant_run_bwd_3_termagant",
-      "runBackSpeedRef": 2.06,
       "runLeftClip": "termagant_run_left_3_termagant",
+      "runRightSpeedRef": 3.37,
+      "runBackSpeedRef": 2.06,
       "runLeftSpeedRef": 3.07,
       "dirPhase": "0.30,0.55,0.40",
       "airClip": "none",
@@ -169,7 +179,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TYR",
+      "killVoice": "VO_KILLED_TYR",
+      "stepSound": "STEP_TERMAGANT",
+      "teamBadge": "none"
     },
     {
       "id": "HORMAGAUNT",
@@ -204,6 +218,9 @@
       "spawnSound": "HORM_SCREAM",
       "deathSound": "HORM_SCREAM",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.5,
         0.35,
@@ -232,10 +249,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "none",
-      "runRightSpeedRef": 7.65,
       "runBackClip": "hormagaunt_run_bwd_hormagaunt",
-      "runBackSpeedRef": 2.35,
       "runLeftClip": "none",
+      "runRightSpeedRef": 7.65,
+      "runBackSpeedRef": 2.35,
       "runLeftSpeedRef": 7.65,
       "dirPhase": "0,0.395,0",
       "airClip": "hormagaunt_jump_down_idle_hormagaunt",
@@ -262,7 +279,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TYR",
+      "killVoice": "VO_KILLED_TYR",
+      "stepSound": "STEP_HORMAGAUNT",
+      "teamBadge": "none"
     },
     {
       "id": "WARRIOR",
@@ -297,6 +318,9 @@
       "spawnSound": "WAR_ALERT",
       "deathSound": "WAR_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.45,
         0.25,
@@ -325,10 +349,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "tyranid_warrior_walk_right_tyranid_warrior",
-      "runRightSpeedRef": 2.89,
       "runBackClip": "tyranid_warrior_walk_bwd_tyranid_warrior",
-      "runBackSpeedRef": 2.42,
       "runLeftClip": "tyranid_warrior_walk_left_tyranid_warrior",
+      "runRightSpeedRef": 2.89,
+      "runBackSpeedRef": 2.42,
       "runLeftSpeedRef": 3.54,
       "dirPhase": "0.021,-0.039,-0.338",
       "airClip": "tyranid_warrior_jump_down_loop_tyranid_warrior",
@@ -355,7 +379,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TYR",
+      "killVoice": "VO_KILLED_TYR",
+      "stepSound": "STEP_WARRIOR",
+      "teamBadge": "none"
     },
     {
       "id": "SPORE_MINE",
@@ -390,6 +418,9 @@
       "spawnSound": "SPORE_LAND",
       "deathSound": "SPORE_BURST",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.6,
         0.5,
@@ -418,10 +449,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "none",
-      "runRightSpeedRef": 6,
       "runBackClip": "none",
-      "runBackSpeedRef": 6,
       "runLeftClip": "none",
+      "runRightSpeedRef": 6,
+      "runBackSpeedRef": 6,
       "runLeftSpeedRef": 6,
       "dirPhase": "0,0,0",
       "airClip": "none",
@@ -448,7 +479,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_MINES",
+      "killVoice": "none",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "LICTOR",
@@ -483,6 +518,9 @@
       "spawnSound": "LIC_TAUNT",
       "deathSound": "LIC_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.35,
         0.45,
@@ -511,10 +549,10 @@
       "dropDrivers": "none",
       "driverScale": 0.5,
       "runRightClip": "none",
-      "runRightSpeedRef": 20,
       "runBackClip": "lictor_walk_bwd_lictor",
-      "runBackSpeedRef": 3.26,
       "runLeftClip": "none",
+      "runRightSpeedRef": 20,
+      "runBackSpeedRef": 3.26,
       "runLeftSpeedRef": 20,
       "dirPhase": "0,0.184,0",
       "airClip": "lictor_jump_down_idle_lictor",
@@ -541,7 +579,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_LICTOR",
+      "killVoice": "VO_KILLED_LICTOR",
+      "stepSound": "STEP_LICTOR",
+      "teamBadge": "none"
     },
     {
       "id": "RAVENER",
@@ -576,6 +618,9 @@
       "spawnSound": "RAV_IDLE",
       "deathSound": "RAV_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.55,
         0.3,
@@ -604,10 +649,10 @@
       "dropDrivers": "none",
       "driverScale": 0.55,
       "runRightClip": "ravener_run_rwd_v01_ravener",
-      "runRightSpeedRef": 7.0,
       "runBackClip": "ravener_run_bwd_v01_ravener",
-      "runBackSpeedRef": 7.0,
       "runLeftClip": "ravener_run_lwd_v01_ravener",
+      "runRightSpeedRef": 7.0,
+      "runBackSpeedRef": 7.0,
       "runLeftSpeedRef": 7.0,
       "dirPhase": "0,0,0",
       "airClip": "ravener_jump_down_loop_ravener",
@@ -634,7 +679,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_RAVENER",
+      "killVoice": "VO_KILLED_RAVENER",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "ZOANTHROPE",
@@ -669,6 +718,9 @@
       "spawnSound": "ZOAN_CHARGE",
       "deathSound": "ZOAN_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.4,
         0.5,
@@ -697,10 +749,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "zoanthrope_run_right_zoanthrope",
-      "runRightSpeedRef": 6.0,
       "runBackClip": "zoanthrope_run_bwd_zoanthrope",
-      "runBackSpeedRef": 6.0,
       "runLeftClip": "zoanthrope_run_left_zoanthrope",
+      "runRightSpeedRef": 6.0,
+      "runBackSpeedRef": 6.0,
       "runLeftSpeedRef": 6.0,
       "dirPhase": "0,0,0",
       "airClip": "none",
@@ -727,7 +779,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_ZOANTHROPE",
+      "killVoice": "VO_KILLED_ZOANTHROPE",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "BIOVORE",
@@ -762,6 +818,9 @@
       "spawnSound": "BIO_TAUNT",
       "deathSound": "BIO_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.5,
         0.55,
@@ -790,10 +849,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "biovore_walk_rwd_biovore",
-      "runRightSpeedRef": 5.41,
       "runBackClip": "biovore_walk_bwd_biovore",
-      "runBackSpeedRef": 7.0,
       "runLeftClip": "biovore_walk_lwd_biovore",
+      "runRightSpeedRef": 5.41,
+      "runBackSpeedRef": 7.0,
       "runLeftSpeedRef": 5.46,
       "dirPhase": "-0.062,0.562,0.062",
       "airClip": "biovore_jump_down_loop_biovore",
@@ -820,7 +879,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TYR",
+      "killVoice": "VO_KILLED_TYR",
+      "stepSound": "STEP_BIOVORE",
+      "teamBadge": "none"
     },
     {
       "id": "WARRIOR_RANGED",
@@ -855,6 +918,9 @@
       "spawnSound": "WAR_ALERT",
       "deathSound": "WAR_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.5,
         0.25,
@@ -883,10 +949,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "tw_ranged_assault_walk_rwd_v01_tyranid_warrior_range",
-      "runRightSpeedRef": 5.32,
       "runBackClip": "tw_ranged_assault_walk_bwd_v01_tyranid_warrior_range",
-      "runBackSpeedRef": 4.85,
       "runLeftClip": "tw_ranged_assault_walk_lwd_v01_tyranid_warrior_range",
+      "runRightSpeedRef": 5.32,
+      "runBackSpeedRef": 4.85,
       "runLeftSpeedRef": 6.0,
       "dirPhase": "-0.013,-0.113,-0.138",
       "airClip": "tw_ranged_jump_down_loop_tyranid_warrior_range",
@@ -913,7 +979,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TYR",
+      "killVoice": "VO_KILLED_TYR",
+      "stepSound": "STEP_WARRIOR",
+      "teamBadge": "none"
     },
     {
       "id": "CARNIFEX",
@@ -948,6 +1018,9 @@
       "spawnSound": "CARF_SPAWN",
       "deathSound": "CARF_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.55,
         0.3,
@@ -976,10 +1049,10 @@
       "dropDrivers": "RechargeRocks",
       "driverScale": 1,
       "runRightClip": "carnifex_walk_rwd_v01_carnifex",
-      "runRightSpeedRef": 5.5,
       "runBackClip": "carnifex_walk_bwd_v01_carnifex",
-      "runBackSpeedRef": 5.5,
       "runLeftClip": "carnifex_walk_lwd_v01_carnifex",
+      "runRightSpeedRef": 5.5,
+      "runBackSpeedRef": 5.5,
       "runLeftSpeedRef": 5.5,
       "dirPhase": "0.285,-0.132,0.285",
       "airClip": "carnifex_jump_down_idle_carnifex",
@@ -1006,7 +1079,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CARNIFEX",
+      "killVoice": "VO_KILLED_CARNIFEX",
+      "stepSound": "STEP_CARNIFEX",
+      "teamBadge": "none"
     },
     {
       "id": "NEUROTHROPE",
@@ -1041,6 +1118,9 @@
       "spawnSound": "NEUR_SPAWN",
       "deathSound": "NEUR_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.45,
         0.45,
@@ -1069,10 +1149,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "none",
-      "runRightSpeedRef": 6,
       "runBackClip": "neurothrope_flight_loop_bwd_neurothrope",
-      "runBackSpeedRef": 6.0,
       "runLeftClip": "none",
+      "runRightSpeedRef": 6,
+      "runBackSpeedRef": 6.0,
       "runLeftSpeedRef": 6,
       "dirPhase": "0,0,0",
       "airClip": "none",
@@ -1099,7 +1179,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_NEUROTHROPE",
+      "killVoice": "VO_KILLED_NEUROTHROPE",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "HIVE_TYRANT",
@@ -1134,6 +1218,9 @@
       "spawnSound": "HT_TAUNT",
       "deathSound": "HT_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.6,
         0.25,
@@ -1162,10 +1249,10 @@
       "dropDrivers": "none",
       "driverScale": 1,
       "runRightClip": "hive_tyrant_walk_rwd_hive_tyrant",
-      "runRightSpeedRef": 5.2,
       "runBackClip": "hive_tyrant_walk_bwd_hive_tyrant",
-      "runBackSpeedRef": 4.83,
       "runLeftClip": "hive_tyrant_walk_lwd_hive_tyrant",
+      "runRightSpeedRef": 5.2,
+      "runBackSpeedRef": 4.83,
       "runLeftSpeedRef": 5.2,
       "dirPhase": "0.034,0.5,0",
       "airClip": "hive_tyrant_jump_down_loop_hive_tyrant",
@@ -1192,7 +1279,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TYR",
+      "killVoice": "VO_KILLED_TYR",
+      "stepSound": "STEP_HIVE_TYRANT",
+      "teamBadge": "none"
     },
     {
       "id": "CULTIST",
@@ -1224,9 +1315,12 @@
       "sprintClip": "cultist_sprint_v01_cultist",
       "deathClip": "cultist_death_bullet_front_v01_cultist",
       "hitClip": "cultist_heavy_hit_front_v01_cultist",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "CULTIST_SHOUT",
+      "deathSound": "CULTIST_DIE",
+      "hitSound": "CULTIST_HURT",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.45,
         0.55,
@@ -1285,12 +1379,16 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_CULTIST",
+      "teamBadge": "none"
     },
     {
       "id": "TZAANGOR",
       "name": "Tzaangor",
-      "subtitle": "Thousand Sons Tzaangor",
+      "subtitle": "Beastman of Tzeentch",
       "lore": "A beastman remade by the Change God, all horns and blades.",
       "cloneBody": "RoR2/Base/Beetle/BeetleBody.prefab",
       "cloneMaster": "RoR2/Base/Beetle/BeetleMaster.prefab",
@@ -1320,6 +1418,9 @@
       "spawnSound": "TZAAN_ALERT",
       "deathSound": "TZAAN_DEATH",
       "hitSound": "TZAAN_HURT",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.3,
         0.55,
@@ -1378,13 +1479,17 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_TZAANGOR",
+      "teamBadge": "none"
     },
     {
       "id": "RUBRIC_MARINE",
       "name": "Rubric Marine",
       "subtitle": "Thousand Sons Legionary",
-      "lore": "Dust in sealed armour, bound by the Rubric of Ahriman, firing warpflame bolts.",
+      "lore": "Dust in sealed armour, bound by the Rubric of Ahriman, firing ensorcelled inferno bolts.",
       "cloneBody": "RoR2/Base/LemurianBruiser/LemurianBruiserBody.prefab",
       "cloneMaster": "RoR2/Base/LemurianBruiser/LemurianBruiserMaster.prefab",
       "cloneSpawnCard": "RoR2/Base/LemurianBruiser/cscLemurianBruiser.asset",
@@ -1395,7 +1500,7 @@
       "exclude": "none",
       "category": "Minibosses",
       "categoryWeight": 2,
-      "weight": 1,
+      "weight": 2.5,
       "cost": 36,
       "minStage": 0,
       "isChampion": false,
@@ -1413,6 +1518,9 @@
       "spawnSound": "RUBRIC_VO",
       "deathSound": "RUBRIC_DEATH",
       "hitSound": "RUBRIC_PAIN",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.2,
         0.55,
@@ -1471,7 +1579,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_RUBRIC",
+      "teamBadge": "none"
     },
     {
       "id": "SCARAB_TERMINATOR",
@@ -1506,6 +1618,9 @@
       "spawnSound": "RUBRIC_VO",
       "deathSound": "RUBRIC_DEATH",
       "hitSound": "RUBRIC_PAIN",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.2,
         0.5,
@@ -1564,11 +1679,15 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_TERMINATOR",
+      "killVoice": "VO_KILLED_TERMINATOR",
+      "stepSound": "STEP_CHAOS_TERMINATOR",
+      "teamBadge": "none"
     },
     {
       "id": "LESSER_SORCERER",
-      "name": "Sorcerer",
+      "name": "Lesser Sorcerer",
       "subtitle": "Thousand Sons Sorcerer",
       "lore": "A psyker of the Thousand Sons who steps through the warp to strike.",
       "cloneBody": "RoR2/Base/Lemurian/LemurianBody.prefab",
@@ -1599,6 +1718,9 @@
       "spawnSound": "SORC_SPAWN",
       "deathSound": "SORC_DEATH",
       "hitSound": "SORC_HIT",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.25,
         0.6,
@@ -1657,7 +1779,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_SORCERER",
+      "killVoice": "VO_KILLED_SORCERER",
+      "stepSound": "STEP_SORCERER",
+      "teamBadge": "none"
     },
     {
       "id": "CHAOS_SPAWN",
@@ -1692,6 +1818,9 @@
       "spawnSound": "SPAWN_TAUNT",
       "deathSound": "SPAWN_DEATH",
       "hitSound": "SPAWN_HIT",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.62,
         0.3,
@@ -1750,13 +1879,17 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_DAEMON",
+      "killVoice": "VO_KILLED_DAEMON",
+      "stepSound": "STEP_SPAWN",
+      "teamBadge": "none"
     },
     {
       "id": "TERMINATOR_SORCERER",
       "name": "Terminator Sorcerer",
-      "subtitle": "Thousand Sons Sorcerer Lord",
-      "lore": "A master of the Cult of Fate in Terminator plate, wreathed in illusions.",
+      "subtitle": "Scarab Occult Sorcerer",
+      "lore": "A Sorcerer of the Scarab Occult in Terminator plate, wreathed in illusions.",
       "cloneBody": "RoR2/Base/ImpBoss/ImpBossBody.prefab",
       "cloneMaster": "RoR2/Base/ImpBoss/ImpBossMaster.prefab",
       "cloneSpawnCard": "RoR2/Base/ImpBoss/cscImpBoss.asset",
@@ -1785,6 +1918,9 @@
       "spawnSound": "TSORC_TAUNT",
       "deathSound": "TSORC_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.22,
         0.58,
@@ -1843,12 +1979,16 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_SORCERER",
+      "killVoice": "VO_KILLED_SORCERER",
+      "stepSound": "STEP_CHAOS_TERMINATOR",
+      "teamBadge": "none"
     },
     {
       "id": "VORTEX_BEAST",
-      "name": "Vortex Beast",
-      "subtitle": "Daemon Beast of Tzeentch",
+      "name": "Mutalith Vortex Beast",
+      "subtitle": "Warp-Beast of Tzeentch",
       "lore": "A warp-beast that tears portals open and burns with the Change God's light.",
       "cloneBody": "RoR2/Base/Titan/TitanBody.prefab",
       "cloneMaster": "RoR2/Base/Titan/TitanMaster.prefab",
@@ -1878,6 +2018,9 @@
       "spawnSound": "VBEAST_TAUNT",
       "deathSound": "VBEAST_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.48,
         0.3,
@@ -1936,7 +2079,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_DAEMON",
+      "killVoice": "VO_KILLED_DAEMON",
+      "stepSound": "STEP_VORTEX_BEAST",
+      "teamBadge": "none"
     },
     {
       "id": "LORD_OF_CHANGE",
@@ -1971,6 +2118,9 @@
       "spawnSound": "LOC_INTRO",
       "deathSound": "LOC_DEATH",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.3,
         0.5,
@@ -2029,7 +2179,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_DAEMON",
+      "killVoice": "VO_KILLED_DAEMON",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "DREADNOUGHT",
@@ -2064,6 +2218,9 @@
       "spawnSound": "DREAD_SERVOS",
       "deathSound": "none",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.16,
         0.36,
@@ -2122,7 +2279,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "none",
+      "killVoice": "none",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "VENERABLE_DREADNOUGHT",
@@ -2157,6 +2318,9 @@
       "spawnSound": "DREAD_SERVOS",
       "deathSound": "none",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.85,
         0.66,
@@ -2215,13 +2379,17 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "none",
+      "killVoice": "none",
+      "stepSound": "none",
+      "teamBadge": "none"
     },
     {
       "id": "CALGAR",
       "name": "Marneus Calgar",
       "subtitle": "Lord Macragge, Chapter Master of the Ultramarines",
-      "lore": "The Lord of Macragge, in his Armour of Antilochus, the Gauntlets of Ultramar on his fists.",
+      "lore": "The Lord of Macragge, in his Armour of Heraclus, the Gauntlets of Ultramar on his fists.",
       "cloneBody": "RoR2/Base/Golem/GolemBody.prefab",
       "cloneMaster": "RoR2/Base/Golem/GolemMaster.prefab",
       "cloneSpawnCard": "RoR2/Base/Golem/cscGolem.asset",
@@ -2250,6 +2418,9 @@
       "spawnSound": "none",
       "deathSound": "none",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.86,
         0.7,
@@ -2308,7 +2479,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "none",
+      "killVoice": "none",
+      "stepSound": "STEP_GRAVIS",
+      "teamBadge": "none"
     },
     {
       "id": "HELBRUTE",
@@ -2343,6 +2518,9 @@
       "spawnSound": "HELBRUTE_TAUNT",
       "deathSound": "HELBRUTE_SCREAM",
       "hitSound": "none",
+      "gruntSound": "none",
+      "swingSound": "none",
+      "blowSound": "none",
       "color": [
         0.55,
         0.12,
@@ -2401,7 +2579,11 @@
         0,
         0,
         0
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_HELBRUTE",
+      "killVoice": "VO_KILLED_HELBRUTE",
+      "stepSound": "DREAD_STEP",
+      "teamBadge": "none"
     },
     {
       "id": "ORK_SHOOTA_BOY",
@@ -2433,9 +2615,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_BOY_SHOUT",
+      "deathSound": "VX_BOY_DIE",
+      "hitSound": "VX_BOY_HURT",
+      "gruntSound": "VX_BOY_GRUNT",
+      "swingSound": "MX_SWING_SMALL",
+      "blowSound": "MX_CHOP",
       "color": [
         0.3,
         0.5,
@@ -2491,10 +2676,14 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_SLUGGA_BOY",
@@ -2526,9 +2715,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_WAAAGH",
+      "deathSound": "VX_BOYB_DIE",
+      "hitSound": "VX_BOYB_HURT",
+      "gruntSound": "VX_BOYB_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CHOP",
       "color": [
         0.3,
         0.5,
@@ -2584,15 +2776,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_STORMBOY",
       "name": "Stormboy",
-      "subtitle": "Ork Stormboyz",
+      "subtitle": "Rokkit Trooper",
       "lore": "Strapped to a rokkit pack and loving it.",
       "cloneBody": "RoR2/Base/Imp/ImpBody.prefab",
       "cloneMaster": "RoR2/Base/Imp/ImpMaster.prefab",
@@ -2619,9 +2815,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_STORMBOY_SHOUT",
+      "deathSound": "VX_BOYB_DIE",
+      "hitSound": "VX_BOYB_HURT",
+      "gruntSound": "VX_BOYB_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CHOP",
       "color": [
         0.3,
         0.5,
@@ -2677,15 +2876,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_KOMMANDO",
       "name": "Kommando",
-      "subtitle": "Ork Kommandos",
+      "subtitle": "Sneaky Git",
       "lore": "Sneaky gitz. Very sneaky.",
       "cloneBody": "RoR2/Base/Imp/ImpBody.prefab",
       "cloneMaster": "RoR2/Base/Imp/ImpMaster.prefab",
@@ -2712,9 +2915,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_KOMMANDO_SHOUT",
+      "deathSound": "VX_BOY_DIE",
+      "hitSound": "VX_BOY_HURT",
+      "gruntSound": "VX_BOY_GRUNT",
+      "swingSound": "MX_SWING_SMALL",
+      "blowSound": "MX_CUT",
       "color": [
         0.3,
         0.5,
@@ -2770,15 +2976,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_TANKBUSTA",
       "name": "Tankbusta",
-      "subtitle": "Ork Tankbustas",
+      "subtitle": "Rokkit-Mad Ork",
       "lore": "Rokkits. For krumpin' fings.",
       "cloneBody": "RoR2/Base/Lemurian/LemurianBody.prefab",
       "cloneMaster": "RoR2/Base/Lemurian/LemurianMaster.prefab",
@@ -2805,9 +3015,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_BOY_SHOUT",
+      "deathSound": "VX_BOYB_DIE",
+      "hitSound": "VX_BOYB_HURT",
+      "gruntSound": "VX_BOYB_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CHOP",
       "color": [
         0.3,
         0.5,
@@ -2863,15 +3076,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_LOOTA",
       "name": "Loota",
-      "subtitle": "Ork Lootas",
+      "subtitle": "Deffgun Nutter",
       "lore": "Spends his teef on the biggest gun he can carry.",
       "cloneBody": "RoR2/Base/LemurianBruiser/LemurianBruiserBody.prefab",
       "cloneMaster": "RoR2/Base/LemurianBruiser/LemurianBruiserMaster.prefab",
@@ -2898,9 +3115,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_LOOTA_SHOUT",
+      "deathSound": "VX_BOY_DIE",
+      "hitSound": "VX_BOY_HURT",
+      "gruntSound": "VX_BOY_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.3,
         0.5,
@@ -2956,15 +3176,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_NOB",
       "name": "Nob",
-      "subtitle": "Ork Nobz",
+      "subtitle": "Biggest of da Boyz",
       "lore": "Bigger, meaner, and with a huge choppa to prove it.",
       "cloneBody": "RoR2/Base/BeetleGuard/BeetleGuardBody.prefab",
       "cloneMaster": "RoR2/Base/BeetleGuard/BeetleGuardMaster.prefab",
@@ -2991,9 +3215,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_NOB_SHOUT",
+      "deathSound": "VX_NOB_DIE",
+      "hitSound": "VX_NOB_HURT",
+      "gruntSound": "VX_NOB_GRUNT",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_CHOP",
       "color": [
         0.3,
         0.5,
@@ -3049,15 +3276,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_WEIRDBOY",
       "name": "Weirdboy",
-      "subtitle": "Ork Weirdboy",
+      "subtitle": "Ork Psyker",
       "lore": "Full of the Waaagh! and about to burst with it.",
       "cloneBody": "RoR2/Base/Golem/GolemBody.prefab",
       "cloneMaster": "RoR2/Base/Golem/GolemMaster.prefab",
@@ -3084,9 +3315,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_WEIRD_SHOUT",
+      "deathSound": "VX_WEIRD_DIE",
+      "hitSound": "VX_BOYB_HURT",
+      "gruntSound": "VX_BOYB_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.3,
         0.5,
@@ -3142,15 +3376,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_BOOTS",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_MEKBOY",
       "name": "Mekboy",
-      "subtitle": "Ork Mek",
+      "subtitle": "Ork Oddboy",
       "lore": "Fixes fings. Sometimes they even stay fixed.",
       "cloneBody": "RoR2/Base/LemurianBruiser/LemurianBruiserBody.prefab",
       "cloneMaster": "RoR2/Base/LemurianBruiser/LemurianBruiserMaster.prefab",
@@ -3177,9 +3415,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_MEK_SHOUT",
+      "deathSound": "VX_MEK_DIE",
+      "hitSound": "VX_MEK_HURT",
+      "gruntSound": "VX_MEK_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.3,
         0.5,
@@ -3235,15 +3476,19 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_WARBOSS",
       "name": "Warboss",
-      "subtitle": "Ork Warboss",
+      "subtitle": "Boss of da Waaagh!",
       "lore": "Da biggest an' da meanest. Da boss.",
       "cloneBody": "RoR2/Base/ImpBoss/ImpBossBody.prefab",
       "cloneMaster": "RoR2/Base/ImpBoss/ImpBossMaster.prefab",
@@ -3270,9 +3515,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_WARBOSS_SHOUT",
+      "deathSound": "VX_WARBOSS_DIE",
+      "hitSound": "VX_WARBOSS_HURT",
+      "gruntSound": "VX_WARBOSS_GRUNT",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_CHOP",
       "color": [
         0.3,
         0.5,
@@ -3328,16 +3576,20 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_HEAVY",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ORK_DEFF_DREAD",
       "name": "Deff Dread",
-      "subtitle": "Ork Deff Dread",
-      "lore": "A walking can of klaws, saws and big shootas, with a Mek inside.",
+      "subtitle": "Ork Walker",
+      "lore": "A walking can of klaws, saws and big shootas, with an Ork wired in for good.",
       "cloneBody": "RoR2/Base/Titan/TitanBody.prefab",
       "cloneMaster": "RoR2/Base/Titan/TitanMaster.prefab",
       "cloneSpawnCard": "RoR2/Base/Titan/cscTitanGolemPlains.asset",
@@ -3363,9 +3615,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "MX_DEFF_START",
+      "deathSound": "MX_DEFF_DIE",
+      "hitSound": "MX_MACHINE_HURT",
+      "gruntSound": "MX_DEFF_CLAW",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.3,
         0.5,
@@ -3421,10 +3676,14 @@
         0.14
       ],
       "teamTrim": [
-        0.62,
-        0.55,
-        0.38
-      ]
+        0.34,
+        0.27,
+        0.17
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_WRAITH",
+      "teamBadge": "art/badges/units/ork_evil_sunz.dds"
     },
     {
       "id": "ELD_GUARDIAN",
@@ -3456,9 +3715,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_GUARD_SHOUT",
+      "deathSound": "VX_GUARD_DIE",
+      "hitSound": "VX_GUARD_HURT",
+      "gruntSound": "VX_GUARD_GRUNT",
+      "swingSound": "MX_SWING_SMALL",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.75,
         0.7,
@@ -3517,12 +3779,16 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_LIGHT",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_RANGER",
       "name": "Ranger",
-      "subtitle": "Eldar Ranger",
+      "subtitle": "Outcast of the Craftworlds",
       "lore": "An outcast of the Path, unseen until the shot lands.",
       "cloneBody": "RoR2/Base/Lemurian/LemurianBody.prefab",
       "cloneMaster": "RoR2/Base/Lemurian/LemurianMaster.prefab",
@@ -3549,9 +3815,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_RANGER_SHOUT",
+      "deathSound": "VX_GUARD_DIE",
+      "hitSound": "VX_GUARD_HURT",
+      "gruntSound": "VX_GUARD_GRUNT",
+      "swingSound": "MX_SWING_SMALL",
+      "blowSound": "MX_CUT",
       "color": [
         0.75,
         0.7,
@@ -3610,7 +3879,11 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_LIGHT",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_BANSHEE",
@@ -3642,13 +3915,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_BANSHEE_SHOUT",
+      "deathSound": "VX_BANSHEE_DIE",
+      "hitSound": "VX_BANSHEE_HURT",
+      "gruntSound": "VX_BANSHEE_GRUNT",
+      "swingSound": "MX_SWING_SMALL",
+      "blowSound": "MX_CUT",
       "color": [
-        0.75,
-        0.7,
-        0.55
+        0.82,
+        0.77,
+        0.64
       ],
       "flying": false,
       "scale": 1.95,
@@ -3690,20 +3966,24 @@
       "dow2Stance": "melee_blade_range_pistol",
       "dow2Wargear": "art/race_eldar/troops_wargear/armour/banshee_armour_common/banshee_armour_common.model|art/race_eldar/troops_wargear/heads/banshee_head_common/banshee_head_common.model|art/race_eldar/troops_wargear/weapons_ranged/shuriken_pistol/shuriken_pistol.model|art/race_eldar/troops_wargear/weapons_melee/powersword_common/powersword_common.model",
       "teamPrimary": [
-        0.12,
-        0.12,
-        0.14
+        0.82,
+        0.77,
+        0.64
       ],
       "teamSecondary": [
-        0.8,
-        0.74,
-        0.6
+        0.42,
+        0.05,
+        0.05
       ],
       "teamTrim": [
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_LIGHT",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_WARP_SPIDER",
@@ -3735,13 +4015,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_SPIDER_SHOUT",
+      "deathSound": "VX_GUARD_DIE",
+      "hitSound": "VX_GUARD_HURT",
+      "gruntSound": "VX_GUARD_GRUNT",
+      "swingSound": "MX_SWING_SMALL",
+      "blowSound": "MX_CUT",
       "color": [
-        0.75,
-        0.7,
-        0.55
+        0.5,
+        0.05,
+        0.04
       ],
       "flying": false,
       "scale": 1.95,
@@ -3783,20 +4066,24 @@
       "dow2Stance": "melee_blade_range_burst",
       "dow2Wargear": "art/race_eldar/troops_wargear/armour/warp_spider_armour_common/warp_spider_armour_common.model|art/race_eldar/troops_wargear/heads/warp_spider_head_common/warp_spider_head_common.model|art/race_eldar/troops_wargear/weapons_ranged/deathspinner/deathspinner.model",
       "teamPrimary": [
-        0.12,
-        0.12,
-        0.14
+        0.5,
+        0.05,
+        0.04
       ],
       "teamSecondary": [
-        0.8,
-        0.74,
-        0.6
+        0.09,
+        0.09,
+        0.1
       ],
       "teamTrim": [
-        0.82,
-        0.68,
-        0.3
-      ]
+        0.85,
+        0.65,
+        0.15
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_LIGHT",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_WARLOCK",
@@ -3828,9 +4115,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_WARLOCK_SHOUT",
+      "deathSound": "VX_WARLOCK_DIE",
+      "hitSound": "VX_WARLOCK_HURT",
+      "gruntSound": "VX_WARLOCK_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CUT",
       "color": [
         0.75,
         0.7,
@@ -3889,12 +4179,16 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_LIGHT",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_WRAITHGUARD",
       "name": "Wraithguard",
-      "subtitle": "Eldar Wraithguard",
+      "subtitle": "Ghost Warrior",
       "lore": "A dead warrior's soul in a wraithbone shell, with a wraithcannon.",
       "cloneBody": "RoR2/Base/Golem/GolemBody.prefab",
       "cloneMaster": "RoR2/Base/Golem/GolemMaster.prefab",
@@ -3921,9 +4215,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_WRAITHGUARD_SHOUT",
+      "deathSound": "VX_WRAITHGUARD_DIE",
+      "hitSound": "MX_WRAITH_HURT",
+      "gruntSound": "none",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.75,
         0.7,
@@ -3982,12 +4279,16 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_WRAITHLORD",
       "name": "Wraithlord",
-      "subtitle": "Eldar Wraithlord",
+      "subtitle": "Ghost Warrior Colossus",
       "lore": "A towering wraithbone construct, a fallen hero's spirit at its heart.",
       "cloneBody": "RoR2/Base/Golem/GolemBody.prefab",
       "cloneMaster": "RoR2/Base/Golem/GolemMaster.prefab",
@@ -4014,9 +4315,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "MX_WRAITH_START",
+      "deathSound": "MX_WRAITH_DIE",
+      "hitSound": "MX_WRAITH_HURT",
+      "gruntSound": "none",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.75,
         0.7,
@@ -4075,7 +4379,11 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_WRAITH",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_FARSEER",
@@ -4107,9 +4415,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_FARSEER_SHOUT",
+      "deathSound": "VX_FARSEER_DIE",
+      "hitSound": "VX_FARSEER_HURT",
+      "gruntSound": "VX_FARSEER_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CUT",
       "color": [
         0.75,
         0.7,
@@ -4168,7 +4479,11 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_LIGHT",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "ELD_AVATAR",
@@ -4200,9 +4515,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "MX_AVATAR_START",
+      "deathSound": "MX_AVATAR_START",
+      "hitSound": "MX_AVATAR_MOVE",
+      "gruntSound": "none",
+      "swingSound": "MX_AVATAR_SWING",
+      "blowSound": "MX_CUT",
       "color": [
         0.75,
         0.7,
@@ -4261,7 +4579,11 @@
         0.82,
         0.68,
         0.3
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_XENOS",
+      "killVoice": "VO_KILLED_XENOS",
+      "stepSound": "STEP_WRAITH",
+      "teamBadge": "art/badges/units/eldar_ulthwe.dds"
     },
     {
       "id": "CSM_MARINE",
@@ -4293,9 +4615,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_CSM_SHOUT",
+      "deathSound": "VX_CSM_DIE",
+      "hitSound": "VX_CSM_HURT",
+      "gruntSound": "VX_CSM_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_PUNCH",
       "color": [
         0.55,
         0.12,
@@ -4354,7 +4679,11 @@
         0.745,
         0.588,
         0.275
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/chaos_blacklegion.dds"
     },
     {
       "id": "CSM_PLAGUE_MARINE",
@@ -4386,13 +4715,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_PLAGUE_SHOUT",
+      "deathSound": "VX_PLAGUE_DIE",
+      "hitSound": "VX_PLAGUE_HURT",
+      "gruntSound": "VX_PLAGUE_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CUT",
       "color": [
-        0.55,
-        0.12,
-        0.1
+        0.5,
+        0.54,
+        0.32
       ],
       "flying": false,
       "scale": 2.25,
@@ -4434,20 +4766,24 @@
       "dow2Stance": "range_burst",
       "dow2Wargear": "art/race_chaos/troops_wargear/heads/chaos_plague_marine_common/plague_marine_head_common.model|art/race_chaos/troops_wargear/armour/plague_marine_common/plague_marine_common.model|art/race_chaos/troops_wargear/accessories/plague_marine_backpack_common/plague_marine_backpack_common.model|art/race_chaos/troops_wargear/weapons_ranged/blighted_bolter/blighted_bolter.model",
       "teamPrimary": [
-        0.431,
-        0.455,
-        0.275
+        0.5,
+        0.54,
+        0.32
       ],
       "teamSecondary": [
-        0.588,
-        0.471,
-        0.235
+        0.5,
+        0.4,
+        0.2
       ],
       "teamTrim": [
-        0.588,
-        0.471,
-        0.235
-      ]
+        0.55,
+        0.43,
+        0.22
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/chaos_deathguard.dds"
     },
     {
       "id": "CSM_BLOODLETTER",
@@ -4479,13 +4815,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_BLOODLETTER_SHOUT",
+      "deathSound": "VX_BLOODLETTER_DIE",
+      "hitSound": "VX_BLOODLETTER_HURT",
+      "gruntSound": "VX_BLOODLETTER_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CUT",
       "color": [
         0.55,
-        0.12,
-        0.1
+        0.06,
+        0.05
       ],
       "flying": false,
       "scale": 2.35,
@@ -4527,20 +4866,24 @@
       "dow2Stance": "melee_blade",
       "dow2Wargear": "art/race_chaos/troops_wargear/armour/bloodletter/bloodletter_body.model|art/race_chaos/troops_wargear/heads/bloodletter_head01/bloodletter_head01.model|art/race_chaos/troops_wargear/weapons_melee/hellblade_common/hellblade_common.model",
       "teamPrimary": [
-        0.51,
-        0.078,
-        0.078
+        0.6,
+        0.44,
+        0.2
       ],
       "teamSecondary": [
-        0.706,
-        0.549,
-        0.235
+        0.6,
+        0.44,
+        0.2
       ],
       "teamTrim": [
-        0.706,
-        0.549,
-        0.235
-      ]
+        0.5,
+        0.05,
+        0.04
+      ],
+      "spotVoice": "VO_SPOTTED_DAEMON",
+      "killVoice": "VO_KILLED_DAEMON",
+      "stepSound": "STEP_BARE",
+      "teamBadge": "none"
     },
     {
       "id": "CSM_HAVOC",
@@ -4572,13 +4915,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_CSM_SHOUT",
+      "deathSound": "VX_CSM_DIE",
+      "hitSound": "VX_CSM_HURT",
+      "gruntSound": "VX_CSM_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_PUNCH",
       "color": [
-        0.55,
-        0.12,
-        0.1
+        0.4,
+        0.41,
+        0.43
       ],
       "flying": false,
       "scale": 2.2,
@@ -4620,20 +4966,24 @@
       "dow2Stance": "range_heavy_automatic",
       "dow2Wargear": "art/race_chaos/troops_wargear/armour/chaos_marine_common/chaos_marine_common.model|art/race_chaos/troops_wargear/accessories/chaos_marine_backpack_common/chaos_marine_backpack_common.model|art/race_chaos/troops_wargear/heads/chaos_marine_common/chaos_marine_common_head.model|art/race_chaos/troops_wargear/weapons_ranged/chaos_heavy_bolter_common/chaos_heavy_bolter_common.model",
       "teamPrimary": [
-        0.471,
-        0.478,
-        0.494
+        0.3,
+        0.31,
+        0.33
       ],
       "teamSecondary": [
-        0.784,
-        0.627,
-        0.157
+        0.78,
+        0.6,
+        0.14
       ],
       "teamTrim": [
-        0.784,
-        0.627,
-        0.157
-      ]
+        0.78,
+        0.6,
+        0.14
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/chaos_iron_warriors.dds"
     },
     {
       "id": "CSM_ASPIRING_CHAMPION",
@@ -4665,9 +5015,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_CHAMPION_SHOUT",
+      "deathSound": "VX_LORD_DIE",
+      "hitSound": "VX_LORD_HURT",
+      "gruntSound": "VX_LORD_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CUT",
       "color": [
         0.55,
         0.12,
@@ -4726,7 +5079,11 @@
         0.118,
         0.118,
         0.125
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/chaos_word_bearers.dds"
     },
     {
       "id": "CSM_SORCERER",
@@ -4758,9 +5115,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_CSORC_SHOUT",
+      "deathSound": "VX_CSORC_DIE",
+      "hitSound": "VX_CSORC_HURT",
+      "gruntSound": "VX_CSORC_GRUNT",
+      "swingSound": "MX_SWING_MEDIUM",
+      "blowSound": "MX_CUT",
       "color": [
         0.55,
         0.12,
@@ -4819,7 +5179,11 @@
         0.118,
         0.118,
         0.125
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_SORCERER",
+      "killVoice": "VO_KILLED_SORCERER",
+      "stepSound": "STEP_ARMOUR",
+      "teamBadge": "art/badges/units/chaos_word_bearers.dds"
     },
     {
       "id": "CSM_CHAOS_LORD",
@@ -4851,9 +5215,12 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_LORD_SHOUT",
+      "deathSound": "VX_LORD_DIE",
+      "hitSound": "VX_LORD_HURT",
+      "gruntSound": "VX_LORD_GRUNT",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_CUT",
       "color": [
         0.55,
         0.12,
@@ -4912,7 +5279,11 @@
         0.745,
         0.588,
         0.275
-      ]
+      ],
+      "spotVoice": "VO_SPOTTED_CHS",
+      "killVoice": "VO_KILLED_CHS_CHAMPION",
+      "stepSound": "STEP_HEAVY",
+      "teamBadge": "art/badges/units/chaos_blacklegion.dds"
     },
     {
       "id": "CSM_GREAT_UNCLEAN_ONE",
@@ -4944,13 +5315,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_GUO_SHOUT",
+      "deathSound": "VX_GUO_DIE",
+      "hitSound": "VX_GUO_HURT",
+      "gruntSound": "VX_GUO_GRUNT",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_CHOP",
       "color": [
-        0.55,
-        0.12,
-        0.1
+        0.43,
+        0.47,
+        0.26
       ],
       "flying": false,
       "scale": 7.5,
@@ -4992,20 +5366,24 @@
       "dow2Stance": "melee_blade",
       "dow2Wargear": "art/race_chaos/troops_wargear/heads/chaos_great_unclean_one/great_unclean_one.model|art/race_chaos/troops_wargear/weapons_melee/great_unclean_blade/great_unclean_blade.model",
       "teamPrimary": [
-        0.431,
-        0.455,
-        0.275
+        0.43,
+        0.46,
+        0.26
       ],
       "teamSecondary": [
-        0.588,
-        0.471,
-        0.235
+        0.42,
+        0.47,
+        0.25
       ],
       "teamTrim": [
-        0.588,
-        0.471,
-        0.235
-      ]
+        0.45,
+        0.32,
+        0.16
+      ],
+      "spotVoice": "VO_SPOTTED_DAEMON",
+      "killVoice": "VO_KILLED_DAEMON",
+      "stepSound": "STEP_WRAITH",
+      "teamBadge": "none"
     },
     {
       "id": "CSM_DREADNOUGHT",
@@ -5037,13 +5415,16 @@
       "sprintClip": "none",
       "deathClip": "none",
       "hitClip": "none",
-      "spawnSound": "none",
-      "deathSound": "none",
-      "hitSound": "none",
+      "spawnSound": "VX_CDREAD_SHOUT",
+      "deathSound": "VX_CDREAD_DIE",
+      "hitSound": "MX_MACHINE_HURT",
+      "gruntSound": "none",
+      "swingSound": "MX_SWING_LARGE",
+      "blowSound": "MX_PUNCH",
       "color": [
-        0.55,
-        0.12,
-        0.1
+        0.4,
+        0.41,
+        0.43
       ],
       "flying": false,
       "scale": 4.8,
@@ -5085,20 +5466,24 @@
       "dow2Stance": "melee",
       "dow2Wargear": "art/race_chaos/vehicles_wargear/dreadnought_boss_01/chaos_dreadnought_boss_01.model|art/race_chaos/vehicles_wargear/dreadnought_autocannon/dreadnought_autocannon.model",
       "teamPrimary": [
-        0.471,
-        0.478,
-        0.494
+        0.3,
+        0.31,
+        0.33
       ],
       "teamSecondary": [
-        0.784,
-        0.627,
-        0.157
+        0.78,
+        0.6,
+        0.14
       ],
       "teamTrim": [
-        0.784,
-        0.627,
-        0.157
-      ]
+        0.78,
+        0.6,
+        0.14
+      ],
+      "spotVoice": "VO_SPOTTED_CHS_DREAD",
+      "killVoice": "VO_KILLED_CHS_DREAD",
+      "stepSound": "STEP_WRAITH",
+      "teamBadge": "art/badges/units/chaos_iron_warriors.dds"
     }
   ]
 }

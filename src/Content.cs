@@ -38,6 +38,7 @@ namespace TitusDropsIn
         {
             try { Build(); }
             catch (Exception e) { Error = e.ToString(); Plugin.Log.LogError("Titus could not be built: " + e); }
+            finally { ReadAhead.Done(); }
             args.ReportProgress(1f);
             yield break;
         }
@@ -51,8 +52,22 @@ namespace TitusDropsIn
 
         public IEnumerator FinalizeAsync(FinalizeAsyncArgs args) { args.ReportProgress(1f); yield break; }
 
+        static readonly System.Diagnostics.Stopwatch clock = new System.Diagnostics.Stopwatch();
+        /// <summary>How long each part of the mod took to load, in the log.</summary>
+        static void Took(string what)
+        {
+            Plugin.Log.LogInfo($"load: {what} {clock.Elapsed.TotalSeconds:0.0} s ({GC.GetTotalMemory(false) >> 20} MB managed)");
+            // the big steps leave hundreds of MB of read files behind; cleared here, the next step fills the same memory again
+            Tidy(700);
+            clock.Restart();
+        }
+
+        /// <summary>Lets go of what a loading step has finished with, once it is worth the pause: the game never gives grown memory back.</summary>
+        internal static void Tidy(int overMegabytes) { if (GC.GetTotalMemory(false) > (long)overMegabytes << 20) GC.Collect(); }
+
         void Build()
         {
+            clock.Restart();
             if (Plugin.Sm2Error != null) throw new Exception(Plugin.Sm2Error);
             var sv = Sheets.Survivor[0];
             var t0 = DateTime.Now;
@@ -102,11 +117,12 @@ namespace TitusDropsIn
                 if (clip != "none" && Clips.Get(clip.Trim()) == null) ClipFailures.Add(clip);
             Plugin.Log.LogInfo($"Titus built from Space Marine 2 in {(DateTime.Now - t0).TotalSeconds:0.0}s: {TitusStats.Meshes} meshes, {TitusStats.Triangles} triangles, {TitusStats.Textures} textures, {Clips.Loaded} clips" +
                 (TitusStats.Missing.Count > 0 ? "; missing: " + string.Join(", ", TitusStats.Missing.Take(6)) : "") + (ClipFailures.Count > 0 ? "; clips failed: " + string.Join(", ", ClipFailures) : ""));
+            Took("Titus");
             // chapter skins: optional, Titus works without them
-            try { Skins.Build(); }
+            try { Skins.Build(); Took("Skins"); }
             catch (Exception e) { Skins.Error = e.Message; Plugin.Log.LogError("skins could not be built: " + e); }
             // Titus's swappable armour pieces (Customize Titus): optional, he wears his own armour without them
-            try { TitusArmour.BuildParts(); }
+            try { TitusArmour.BuildParts(); Took("TitusArmour"); }
             catch (Exception e) { TitusArmour.Error = e.Message; TitusArmour.Slots.Clear(); Plugin.Log.LogError("Titus's armour pieces could not be built: " + e); }
 
             // --- body
@@ -124,7 +140,7 @@ namespace TitusDropsIn
             body.baseJumpPower = sv.BaseJumpPower;
             body.baseJumpCount = (int)sv.BaseJumpCount;
             body.baseAcceleration = sv.BaseAcceleration;
-            body.portraitIcon = Icons.Portrait(body.bodyColor);
+            body.portraitIcon = Allies.Portrait("textures/ui/research_center/itm_titus", "TITUS", sv.Name) ?? Icons.Portrait(body.bodyColor);
             SetCamera(BodyPrefab, sv.CameraDistance, sv.CameraHeight);
             var model = BodyPrefab.GetComponent<ModelLocator>().modelTransform;
             AttachTitus(model, sv, true);
@@ -194,7 +210,7 @@ namespace TitusDropsIn
                 GenericSkill gs = row.Slot == "primary" ? loc.primary : row.Slot == "secondary" ? loc.secondary : row.Slot == "utility" ? loc.utility : loc.special;
                 typeof(GenericSkill).GetField("_skillFamily", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(gs, fam);
             }
-            try { TitusArmour.BuildSkills(pack, BodyPrefab); }
+            try { TitusArmour.BuildSkills(pack, BodyPrefab); Took("TitusArmour"); }
             catch (Exception e) { TitusArmour.Error = e.ToString(); TitusArmour.Slots.Clear(); Plugin.Log.LogError("Titus's armour rows could not be built: " + e); }
 
             // --- survivor
@@ -203,6 +219,7 @@ namespace TitusDropsIn
             Survivor.cachedName = sv.Id;
             Survivor.bodyPrefab = BodyPrefab;
             Survivor.displayPrefab = DisplayPrefab;
+            if (!DisplayPrefab.GetComponent<KeyLight>()) DisplayPrefab.AddComponent<KeyLight>();
             Survivor.displayNameToken = "TITUS_NAME";
             Survivor.descriptionToken = Tokens.Add("TITUS_DESCRIPTION", sv.Description);
             Survivor.outroFlavorToken = Tokens.Add("TITUS_OUTRO", sv.Outro);
@@ -218,31 +235,53 @@ namespace TitusDropsIn
             // --- the allies' drop pods, then Titus's squad (Gadriel and Chairon) and the Victrix Guard: optional, Titus works without them
             try { Pods.Build(pack); }
             catch (Exception e) { Plugin.Log.LogError("the allies' drop pods could not be built: " + e); }
-            try { Allies.Build(pack, srcBody); }
+            try { Allies.Build(pack, srcBody); Took("Allies"); }
             catch (Exception e) { Allies.Error = e.ToString(); Plugin.Log.LogError("the squad could not be built: " + e); }
             // --- the Dawn of War II Terminators (a survivor, and the allies): optional, needs Dawn of War II installed
-            try { Dow2Terminator.Build(pack, srcBody, srcDisplay); }
+            try { Dow2Terminator.Build(pack, srcBody, srcDisplay); Took("Dow2Terminator"); }
             catch (Exception e) { Dow2Terminator.Error = e.ToString(); Plugin.Log.LogError("the Terminator could not be built: " + e); }
 
             // --- Tyranids
-            try { Tyranids.Build(pack); }
+            try { Tyranids.Build(pack); Took("Tyranids"); }
             catch (Exception e) { Tyranids.Error = e.ToString(); Plugin.Log.LogError("Tyranids could not be built: " + e); }
             // --- the Dawn of War II heroes (Martellus, Avitus, Diomedes, Orion, Angelos): optional, need Dawn of War II
-            try { Dow2Heroes.Build(pack, srcBody); }
+            try { Dow2Heroes.Build(pack, srcBody); Took("Dow2Heroes"); }
             catch (Exception e) { Plugin.Log.LogError("Dawn of War II heroes could not be built: " + e); }
-            try { Dreadnought.Build(pack); }
+            try { Dreadnought.Build(pack); Took("Dreadnought"); }
             catch (Exception e) { Dreadnought.Error = e.ToString(); Plugin.Log.LogError("Dreadnought could not be built: " + e); }
-            try { Calgar.Build(pack); }
+            try { Calgar.Build(pack); Took("Calgar"); }
             catch (Exception e) { Calgar.Error = e.ToString(); Plugin.Log.LogError("Marneus Calgar could not be built: " + e); }
-            try { Helbrute.Build(pack); }
+            try { Helbrute.Build(pack); Took("Helbrute"); }
             catch (Exception e) { Helbrute.Error = e.ToString(); Plugin.Log.LogError("Helbrute could not be built: " + e); }
 
+            // --- muzzle flashes, blasts, blows and the rest of the battlefield (effects sheet)
+            try { WarFx.Build(pack); Took("WarFx"); }
+            catch (Exception e) { Plugin.Log.LogError("the battlefield effects could not be built: " + e); }
+            try { Rally.Build(pack); Took("Rally"); }
+            catch (Exception e) { Plugin.Log.LogError("the commanders' buffs could not be built: " + e); }
+
             // --- what every enemy shoots (after the enemies: a row whose unit is not there is left out)
-            try { Projectiles.Build(pack); }
+            try { Projectiles.Build(pack); Took("Projectiles"); }
             catch (Exception e) { Projectiles.Error = e.ToString(); Plugin.Log.LogError("the enemies' projectiles could not be built, they keep their base monsters': " + e); }
 
+            // --- what their bodies throw up where they are hit: blood or sparks (after the effects)
+            try
+            {
+                Surfaces.Build(pack);
+                foreach (var b in pack.bodyPrefabs)
+                {
+                    var kind = Tyranids.All.FirstOrDefault(k => k.Body == b);
+                    var ml = b ? b.GetComponent<ModelLocator>() : null;
+                    if (ml) Surfaces.On(ml.modelTransform, kind != null && WarFx.Flesh(kind.Row.Id));
+                    // the hidden stock body's own footsteps throw brown cartoon puffs of their own (Tread.cs does ours); the handler itself
+                    // stays, since it is what tells the body which ground it is on
+                    if (b) foreach (var f in b.GetComponentsInChildren<FootstepHandler>(true)) f.enableFootstepDust = false;
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogError("the bodies' own hit effects could not be built: " + e); }
+
             // --- the Vox Relay: one shrine whose menu sells every registered ally (after all of them have registered above)
-            try { Shop.Build(pack); }
+            try { Shop.Build(pack); Took("Shop"); }
             catch (Exception e) { Plugin.Log.LogError("Vox Relay could not be built: " + e); }
 
             // --- artifacts (lobby toggles)
@@ -264,6 +303,13 @@ namespace TitusDropsIn
                 if (row.Controls == "tyranids") HiveFleet = a;
                 if (row.Controls == "thousand_sons") ThousandSons = a;
             }
+
+            // Everything above is numbered by the game, and every player needs the same numbers: with Dawn of War II there is more of it
+            // than without. The game compares this list as someone joins; a mismatch is refused there, naming the lines that differ.
+            Skins.DoneLoading();
+            bool dow2 = Dow2Files.Indexed;
+            NetworkModCompatibilityHelper.networkModList = NetworkModCompatibilityHelper.networkModList.Concat(new[]
+                { $"{Plugin.Guid} {Plugin.Version} ({pack.bodyPrefabs.Length} characters, Dawn of War II {(dow2 ? "installed" : "not installed")})" }).ToArray();
         }
 
         /// <summary>Artifact of the Hive Fleet: Tyranids join the stage's monsters only while it is on.</summary>

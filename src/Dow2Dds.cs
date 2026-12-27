@@ -31,6 +31,7 @@ namespace TitusDropsIn
         /// <summary>Loads (and caches) a texture from the DoW II archives, e.g. "art/race_ork/troops/boy/boy_dif.dds".</summary>
         public static Texture2D Load(string path, int maxSize = 2048, bool linear = false)
         {
+            using var lap = Lap.Of("DoW2 dds");
             string key = path + "|" + maxSize + "|" + linear;
             if (cache.TryGetValue(key, out var t) && t) return t;
             t = FromBytes(Dow2Files.Read(path), path, maxSize, linear);

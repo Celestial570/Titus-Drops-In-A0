@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -15,11 +16,18 @@ namespace TitusDropsIn
 
         public static int Format(string name) => Int(Encoding.UTF8.GetString(Sm2Files.Read($"pct/{name}.pct.resource")), "format");
 
+        /// <summary>The colour masks (_cc) are only ever read while painting: their textures are let go.</summary>
+        public static void ForgetMasks()
+        {
+            foreach (var k in cache.Keys.Where(k => k.IndexOf("_cc|", StringComparison.OrdinalIgnoreCase) >= 0).ToList()) { if (cache[k]) UnityEngine.Object.Destroy(cache[k]); cache.Remove(k); }
+        }
+
         public static bool Exists(string name) => Sm2Files.Exists($"pct/{name}.pct.resource");
 
         /// <summary>Loads a texture, dropping mips above maxSize to keep memory sensible.</summary>
         public static Texture2D Load(string name, int maxSize, bool linear)
         {
+            using var lap = Lap.Of("SM2 textures");
             string key = name + "|" + maxSize + "|" + linear;
             if (cache.TryGetValue(key, out var cached)) return cached;
             string hdr = Encoding.UTF8.GetString(Sm2Files.Read($"pct/{name}.pct.resource"));
@@ -50,10 +58,11 @@ namespace TitusDropsIn
                 parts.Add(b); total += b.Length; unityMips++;
             }
             if (unityMips == 0) throw new System.IO.FileNotFoundException(name + ": no mips");
-            var all = new byte[total]; int o = 0;
-            foreach (var p in parts) { Buffer.BlockCopy(p, 0, all, o, p.Length); o += p.Length; }
             var tex = new Texture2D(w, h, tf, unityMips, linear) { name = "SM2_" + name, wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
-            tex.LoadRawTextureData(all);
+            // (straight into the texture's own memory: joined in an array first, every texture was held twice over)
+            var raw = tex.GetRawTextureData<byte>(); int o = 0;
+            if (raw.Length != total) throw new System.IO.InvalidDataException($"{name}: {total} bytes of mips for a texture of {raw.Length}");
+            foreach (var p in parts) { Unity.Collections.NativeArray<byte>.Copy(p, 0, raw, o, p.Length); o += p.Length; }
             tex.Apply(false, true);
             cache[key] = tex;
             return tex;
@@ -90,7 +99,7 @@ namespace TitusDropsIn
             var tex = new Texture2D(w, h, tf, false, false);
             tex.LoadRawTextureData(bytes); tex.Apply(false, false);
             try { return Skins.Readback(tex, w, h, false); }
-            finally { UnityEngine.Object.Destroy(tex); }
+            finally { UnityEngine.Object.DestroyImmediate(tex); }
         }
 
         static int Int(string text, string key)

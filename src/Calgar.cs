@@ -173,10 +173,6 @@ namespace TitusDropsIn
             .Where(m => m && m.minionOwnership && m.minionOwnership.ownerMaster == leader && Built != null && m.bodyPrefab == Built.Body)
             .Select(m => m.GetBody()).FirstOrDefault(b => b && b.healthComponent && b.healthComponent.alive) : null;
 
-        public static List<CharacterBody> GuardOf(CharacterMaster leader) => CharacterMaster.readOnlyInstancesList
-            .Where(m => m && m.minionOwnership && m.minionOwnership.ownerMaster == leader && Allies.Guard.Any(g => g.Body == m.bodyPrefab))
-            .Select(m => m.GetBody()).Where(b => b && b.healthComponent && b.healthComponent.alive).ToList();
-
         /// <summary>The Vox Relay's call: the Thunderhawk brings Calgar and his Honour Guard to a spot.</summary>
         public static bool CallAt(CharacterBody leader, Vector3 spot, AllyRegistry.Character who)
         {
@@ -317,8 +313,7 @@ namespace TitusDropsIn
             if (body.characterMotor.isGrounded || Time.time - born > 6f)
             {
                 Calgar.Landed++;
-                States.Ability.Load();
-                if (States.Ability.SlamFx) EffectManager.SpawnEffect(States.Ability.SlamFx, new EffectData { origin = body.footPosition, scale = 4f }, true);
+                WarFx.Spawn("GROUND_SLAM", body.footPosition, 4f, default(Vector3), true);
                 Cue.Play("SLAM_IMPACT", body.footPosition, 0.8f);
                 Destroy(this);
             }
@@ -331,29 +326,13 @@ namespace TitusDropsIn.States
     /// <summary>A skill of a row with its own skills: aim from a named node of its SM2 model, effects, a use count.</summary>
     public abstract class OwnSkillBase : BaseSkillState
     {
-        static bool loaded; protected static GameObject Tracer, Spark, Slam, Muzzle, Plasma, PlasmaBlast;
+        protected static GameObject Plasma;
         protected float duration;
         protected abstract Dictionary<string, int> UseCounts { get; }
 
         public override void OnEnter()
         {
             base.OnEnter();
-            if (!loaded)
-            {
-                loaded = true;
-                GameObject L(params string[] keys)
-                {
-                    foreach (var a in keys) { try { var g = UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>(a).WaitForCompletion(); if (g) return g; } catch { } }
-                    return null;
-                }
-                Tracer = L("RoR2/Base/Commando/TracerCommandoDefault.prefab");
-                Spark = L("RoR2/Base/Commando/HitsparkCommando.prefab");
-                Slam = L("RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab");
-                Muzzle = L("RoR2/Base/Commando/MuzzleflashCommando.prefab", "RoR2/Base/Engi/MuzzleflashEngiTurret.prefab");
-                Plasma = L("RoR2/Base/Mage/MageLightningBombProjectile.prefab", "RoR2/Base/LunarGolem/LunarGolemTwinShotProjectile.prefab");
-                PlasmaBlast = L("RoR2/Base/Common/VFX/OmniExplosionVFXQuick.prefab");
-                Plugin.Log.LogInfo($"own-skill effects: tracer {(bool)Tracer}, spark {(bool)Spark}, slam {(bool)Slam}, muzzle {(bool)Muzzle}, plasma {(bool)Plasma}");
-            }
             UseCounts.TryGetValue(GetType().Name, out int n); UseCounts[GetType().Name] = n + 1;
             if (characterBody) characterBody.SetAimTimer(duration + 1f);
         }
@@ -381,7 +360,8 @@ namespace TitusDropsIn.States
                 baseDamage = damageStat * dmg, baseForce = force, bonusForce = Vector3.up * force * 0.6f, procCoefficient = 1f, crit = RollCrit(),
                 falloffModel = BlastAttack.FalloffModel.None, attackerFiltering = AttackerFiltering.NeverHitSelf, damageType = type,
             }.Fire();
-            if (Slam) EffectManager.SpawnEffect(Slam, new EffectData { origin = at, scale = radius }, true);
+            WarFx.Spawn("GROUND_SLAM", at, radius, default(Vector3), true);
+            WarFx.Spawn("POWER_BLAST", at + Vector3.up * 0.6f, radius * 0.6f, default(Vector3), true);
         }
 
         public override void FixedUpdate()
@@ -409,13 +389,13 @@ namespace TitusDropsIn.States
                 string node = shots % 2 == 1 ? "GUN_R" : "GUN_L", muzzle = shots % 2 == 1 ? "CalgarGunR" : "CalgarGunL";
                 var tip = Node(node); Vector3 o = tip.position;
                 LastShotFrom = o; LastShotNode = node;
-                if (Muzzle) EffectManager.SimpleMuzzleFlash(Muzzle, gameObject, muzzle, false);
+                WarFx.Muzzle("BOLT_MUZZLE", gameObject, muzzle, 1.1f);
                 Sounds.Play("CALGAR_BOLTER", o, null, 1f, true);
                 if (isAuthority) new BulletAttack
                 {
                     owner = gameObject, weapon = gameObject, origin = o, aimVector = Aim(o), minSpread = 0f, maxSpread = 1.2f, bulletCount = 1,
                     damage = damageStat * 1.1f, force = 200f, procCoefficient = 0.8f, maxDistance = 120f, radius = 0.3f, smartCollision = true,
-                    tracerEffectPrefab = Tracer, hitEffectPrefab = Spark, falloffModel = BulletAttack.FalloffModel.None, isCrit = RollCrit(), muzzleName = muzzle,
+                    tracerEffectPrefab = WarFx.Get("BOLT_TRACER"), hitEffectPrefab = WarFx.Get("BOLT_HIT"), falloffModel = BulletAttack.FalloffModel.None, isCrit = RollCrit(), muzzleName = muzzle,
                 }.Fire();
             }
             base.FixedUpdate();

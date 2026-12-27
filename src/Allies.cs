@@ -32,9 +32,8 @@ namespace TitusDropsIn
         public static readonly Dictionary<string, int> KillsBy = new Dictionary<string, int>();
         public static int Said, Leashed;
 
-        public static Built Of(CharacterBody b) => b ? All.Concat(Guard).FirstOrDefault(x => x.Index != BodyIndex.None && x.Index == b.bodyIndex) : null;
-        /// <summary>An ally who fights with the melee weapon alone (the Victrix Guard).</summary>
-        public static bool IsMeleeOnly(CharacterBody b) { var a = b ? Of(b) : null; return a != null && a.Row.MeleeOnly; }
+        public static Built Of(CharacterBody b) => b && byIndex.TryGetValue(b.bodyIndex, out var a) ? a : null;
+        static readonly Dictionary<BodyIndex, Built> byIndex = new Dictionary<BodyIndex, Built>();   // (asked for on every hit and every stat change in the game)
 
         // ---------------------------------------------------------------- building (content load)
         public static void Build(ContentPack pack, GameObject srcBody)
@@ -94,7 +93,7 @@ namespace TitusDropsIn
                 if (Content.SkillDefs.TryGetValue(row.Primary, out var pri) && !row.MeleeOnly) who.Defaults["primary"] = pri;
                 if (Content.SkillDefs.TryGetValue(row.Secondary, out var sec)) who.Defaults["secondary"] = sec;
                 AllyRegistry.Register(who);
-                BodyCatalog.availability.CallWhenAvailable(() => built.Index = BodyCatalog.FindBodyIndex(built.Body));
+                BodyCatalog.availability.CallWhenAvailable(() => { built.Index = BodyCatalog.FindBodyIndex(built.Body); if (built.Index != BodyIndex.None) byIndex[built.Index] = built; });
             }
             Plugin.Log.LogInfo($"squad built from Space Marine 2 in {(DateTime.Now - t0).TotalSeconds:0.0}s: {string.Join(", ", All.Concat(Guard).Select(x => x.Row.Name))}; " +
                 $"{Stats.Meshes} meshes, {Stats.Textures} textures");
@@ -108,11 +107,8 @@ namespace TitusDropsIn
             try
             {
                 var px = Pct.UiPixels(path, out int w, out int h);
-                var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "TitusAllyPortrait" + id };
-                var flipped = new Color32[px.Length];   // SM2's rows run top first, Unity's bottom first
-                for (int y = 0; y < h; y++) Array.Copy(px, y * w, flipped, (h - 1 - y) * w, w);
-                tex.SetPixels32(flipped); tex.Apply(false, false);
-                return tex;
+                bool machine = path.IndexOf("dreadnought", StringComparison.OrdinalIgnoreCase) >= 0;   // (a whole walker, small and dark in its picture)
+                return Icons.Framed(px, w, h, "TitusAllyPortrait" + id, machine ? 0.66f : 1f, machine ? 0.55f : 0.72f);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"portrait of {who}: {e.Message}"); return null; }
         }
@@ -186,8 +182,10 @@ namespace TitusDropsIn
             box.transform.SetParent(Beacon.transform, false);
             box.layer = loc ? loc.gameObject.layer : LayerIndex.defaultLayer.intVal;
             var bc = box.AddComponent<BoxCollider>();
-            float hgt = 1.25f * k * row.Scale;
-            bc.center = new Vector3(0f, hgt * 0.5f, 0f); bc.size = new Vector3(1.2f, hgt, 1.2f) * Mathf.Max(1f, row.Scale * 0.8f);
+            // a man's height of the prop, as wide as it stands
+            var size = biggest ? Vector3.Scale(biggest.GetComponent<MeshFilter>().sharedMesh.bounds.size, Vector3.one * k * row.Scale) : Vector3.one * 1.5f;
+            float hgt = Mathf.Clamp(size.y, 1.2f, 2.4f), wide = Mathf.Clamp(Mathf.Max(size.x, size.z), 1.2f, 2.4f);
+            bc.center = new Vector3(0f, hgt * 0.5f, 0f); bc.size = new Vector3(wide, hgt, wide);
             var srcCol = loc ? loc.GetComponent<Collider>() : null;
             bc.isTrigger = srcCol && srcCol.isTrigger;
             box.AddComponent<EntityLocator>().entity = Beacon;
@@ -206,13 +204,16 @@ namespace TitusDropsIn
         {
             GlobalEventManager.onCharacterDeathGlobal += OnDeath;
             GlobalEventManager.onServerDamageDealt += OnDamage;
+            Run.onRunDestroyGlobal += _ => nextLine.Clear();
             // their voices, on every machine
             DeathSeen.Seen += VoiceDeath;
             GlobalEventManager.onClientDamageNotified += VoiceHurt;
             CharacterMaster.onStartGlobal += m =>
             {
                 // (another player's machine: the host says it as he steps out. Those who followed to a new stage arrive quietly.)
-                if (!NetworkServer.active && m && Plugin.Instance && Stage.instance && Stage.instance.entryTime.timeSince > 30f && All.Any(b => b.Body == m.bodyPrefab)) Plugin.Instance.StartCoroutine(Called(m));
+                if (!m || !Plugin.Instance || !Stage.instance || Stage.instance.entryTime.timeSince < 15f) return;
+                bool squad = All.Any(b => b.Body == m.bodyPrefab);
+                if (squad ? !NetworkServer.active : m.bodyPrefab && Voices(m.bodyPrefab.name) != null) Plugin.Instance.StartCoroutine(Called(m));
             };
         }
 
@@ -222,12 +223,31 @@ namespace TitusDropsIn
             for (float t = 0f; t < 4f && m && !m.GetBody(); t += 0.2f) yield return new WaitForSeconds(0.2f);
             var body = m ? m.GetBody() : null; var a = Of(body);
             if (a != null) Say(body, a.Row.CalledVoice, 2f);
+            else if (body) Say(body, VoicesOf(body)?.Called, 2f);
         }
+
+        // ---- those who are not of the squad: the Dawn of War II heroes and Terminators, Calgar, the Dreadnoughts (allyVoices sheet)
+        static AllyVoicesRow Voices(string bodyName) => bodyName == null ? null : Sheets.AllyVoices.FirstOrDefault(r => bodyName == r.Id || bodyName.StartsWith(r.Id + "(", StringComparison.Ordinal));
+        static readonly Dictionary<BodyIndex, AllyVoicesRow> voicesOf = new Dictionary<BodyIndex, AllyVoicesRow>();
+        static AllyVoicesRow VoicesOf(CharacterBody b)
+        {
+            if (!b) return null;
+            if (!voicesOf.TryGetValue(b.bodyIndex, out var v)) voicesOf[b.bodyIndex] = v = Voices(BodyCatalog.GetBodyName(b.bodyIndex));
+            return v;
+        }
+        /// <summary>A line for something in particular (a Dreadnought's missiles away).</summary>
+        public static void Speak(CharacterBody b, string id, float cooldown) => Say(b, id, cooldown);
 
         static void VoiceHurt(DamageDealtMessage m)
         {
             var b = m != null && m.victim ? m.victim.GetComponent<CharacterBody>() : null; var a = Of(b);
-            if (a != null && b.healthComponent && m.damage > b.healthComponent.fullCombinedHealth * 0.1f) Say(b, a.Row.HurtVoice, 5f);
+            if (b && b.healthComponent && m.damage > b.healthComponent.fullCombinedHealth * 0.1f)
+            {
+                if (a != null) Say(b, a.Row.HurtVoice, 5f); else Say(b, VoicesOf(b)?.Hurt, 5f);
+            }
+            // now and then a word as they fight
+            var by = m != null && m.attacker && m.damage > 0f ? m.attacker.GetComponent<CharacterBody>() : null; var mine = VoicesOf(by);
+            if (mine != null && UnityEngine.Random.value < 0.04f) Say(by, mine.Attack, 12f);
         }
 
         static void VoiceDeath(CharacterBody victim, CharacterBody attacker)
@@ -239,16 +259,18 @@ namespace TitusDropsIn
                 if (Plugin.CfgVoice.Value) Sounds.Play(v.Row.DeathVoice, null, victim.transform);
                 return;
             }
+            var fallen = VoicesOf(victim);
+            if (fallen != null)
+            {
+                nextLine.Remove(victim);
+                if (Plugin.CfgVoice.Value && fallen.Death != "none") Sounds.Play(fallen.Death, victim.corePosition);
+                return;
+            }
             var a = Of(attacker);
-            if (a != null && UnityEngine.Random.value < 0.3f) Say(attacker, a.Row.KillVoice, 6f);
+            if (UnityEngine.Random.value < 0.3f) Say(attacker, a != null ? a.Row.KillVoice : VoicesOf(attacker)?.Kill, 6f);
         }
 
         public static bool AnyTitus() => PlayerCharacterMasterController.instances.Any(p => p && p.master && Content.BodyPrefab && p.master.bodyPrefab == Content.BodyPrefab);
-
-        /// <summary>The living squad members a player has called.</summary>
-        public static List<CharacterBody> SquadOf(CharacterMaster leader) => CharacterMaster.readOnlyInstancesList
-            .Where(m => m && m.minionOwnership && m.minionOwnership.ownerMaster == leader && All.Any(b => b.Body == m.bodyPrefab))
-            .Select(m => m.GetBody()).Where(b => b && b.healthComponent && b.healthComponent.alive).ToList();
 
         /// <summary>The Vox Relay's call for one of them: his own drop pod at a spot; he steps off its ramp facing the player.</summary>
         public static bool CallOne(CharacterBody leader, Built b, Vector3 spot)

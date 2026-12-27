@@ -10,8 +10,8 @@ namespace TitusDropsIn
     /// The Venerable Dreadnought's look, on SM2's own Dreadnought model (so every SM2 Dreadnought clip still fits):
     /// - its paint aged and honoured: the Ultramarines blue deepened, the gold of its trim enriched, its bare steel warmed to
     ///   bronze (a hull kept for centuries by the Chapter's Techmarines: old, but cared for);
-    /// - SM2's own honours hung on its sarcophagus, riding its torso: purity seals (eagle and skull) on its front, an Imperial
-    ///   aquila crest above them, and the banner of Ultramar raised behind it as its battle honour.
+    /// - SM2's own honours hung on its sarcophagus, riding its torso: purity seals (eagle and skull) lying on its front plate, an
+    ///   Imperial aquila crest standing on its top, and the banner of Ultramar raised behind it as its battle honour.
     /// It is built bulkier by its enemies-sheet row (scale 0.9 against the Dreadnought's 0.82).
     /// </summary>
     public static class VenerableLook
@@ -105,22 +105,47 @@ namespace TitusDropsIn
         {
             var torso = TitusVisual.FindDeep(model, "BACKup") ?? TitusVisual.FindDeep(model, "BACKmiddle");
             if (!torso) { Plugin.Log.LogWarning("Venerable honours: no torso bone"); return; }
-            // the sarcophagus' front and back faces: the mesh's furthest points ahead of and behind the torso bone, near its height
+            // the hull itself, as the triangles that follow the torso: its back and top, and its front plate at any point (Front)
             Vector3 c = model.InverseTransformPoint(torso.position);
-            float front = c.z + 0.6f, back = c.z - 0.6f, top = c.y + 0.4f, scale = Mathf.Max(0.1f, model.lossyScale.y);
+            float back = c.z - 0.6f, top = c.y + 0.4f, scale = Mathf.Max(0.1f, model.lossyScale.y);
+            float m = 1f / scale;   // metres in the model's space
+            var hull = new List<Vector3>();
             foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = smr.sharedMesh; if (!mesh) continue;
-                var toModel = model.worldToLocalMatrix * smr.transform.localToWorldMatrix;
-                foreach (var v0 in mesh.vertices)
+                var bones = smr.bones; var binds = mesh.bindposes; var bw = mesh.boneWeights; var vs = mesh.vertices;
+                if (bw.Length != vs.Length || binds.Length != bones.Length) continue;
+                var toModel = new Matrix4x4[bones.Length]; var rides = new bool[bones.Length];
+                for (int i = 0; i < bones.Length; i++) { if (!bones[i]) continue; toModel[i] = model.worldToLocalMatrix * bones[i].localToWorldMatrix * binds[i]; rides[i] = bones[i] == torso; }
+                var tris = mesh.triangles;
+                for (int t = 0; t + 2 < tris.Length; t += 3)
                 {
-                    var v = toModel.MultiplyPoint3x4(v0);
-                    if (Mathf.Abs(v.x - c.x) > 0.45f / scale || Mathf.Abs(v.y - c.y) > 0.6f / scale) continue;
-                    front = Mathf.Max(front, v.z); back = Mathf.Min(back, v.z); top = Mathf.Max(top, v.y);
+                    if (!rides[bw[tris[t]].boneIndex0] || !rides[bw[tris[t + 1]].boneIndex0] || !rides[bw[tris[t + 2]].boneIndex0]) continue;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int vi = tris[t + k]; var v = toModel[bw[vi].boneIndex0].MultiplyPoint3x4(vs[vi]); hull.Add(v);
+                        if (Mathf.Abs(v.x - c.x) > 0.45f * m || Mathf.Abs(v.y - c.y) > 0.6f * m) continue;
+                        back = Mathf.Min(back, v.z); top = Mathf.Max(top, v.y);
+                    }
                 }
             }
+            // the hull's outermost point on the line through p along axis (2: from the front; 1: from above); NaN where there is none
+            float Outer(float u, float v, int axis)
+            {
+                float best = float.NaN; int o = axis == 2 ? 1 : 2;
+                for (int i = 0; i + 2 < hull.Count; i += 3)
+                {
+                    Vector3 A = hull[i], B = hull[i + 1], C = hull[i + 2];
+                    float d = (B[o] - C[o]) * (A.x - C.x) + (C.x - B.x) * (A[o] - C[o]); if (Mathf.Abs(d) < 1e-9f) continue;
+                    float wa = ((B[o] - C[o]) * (u - C.x) + (C.x - B.x) * (v - C[o])) / d, wb = ((C[o] - A[o]) * (u - C.x) + (A.x - C.x) * (v - C[o])) / d, wc = 1f - wa - wb;
+                    if (wa < 0f || wb < 0f || wc < 0f) continue;
+                    float at = wa * A[axis] + wb * B[axis] + wc * C[axis];
+                    if (float.IsNaN(best) || at > best) best = at;
+                }
+                return best;
+            }
             var added = new List<Renderer>();
-            void Hang(string tpl, Vector3 local, float size, bool byHeight, float yaw, string name)
+            void Hang(string tpl, Vector3 local, float size, bool byHeight, float yaw, string name, float pitch = 0f)
             {
                 try
                 {
@@ -144,7 +169,7 @@ namespace TitusDropsIn
                     float have = byHeight ? b.size.y : Mathf.Max(b.size.x, b.size.z);
                     float s = have > 1e-4f ? size / have : 1f;
                     go.transform.SetParent(model, false);
-                    go.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                    go.transform.localRotation = Quaternion.Euler(pitch, yaw, 0f);
                     go.transform.localScale = Vector3.one * (s / scale);
                     // placed by its bounds' centre (props are not modelled about their middle)
                     go.transform.localPosition = local - go.transform.localRotation * (b.center * (s / scale));
@@ -153,11 +178,23 @@ namespace TitusDropsIn
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("Venerable honour " + tpl + ": " + e.Message); }
             }
-            float m = 1f / scale;   // metres in the model's space
-            Hang("wpn_purity_seal_eagle_01", new Vector3(c.x - 0.28f * m, c.y - 0.05f * m, front + 0.03f * m), 0.55f, true, 0f, "VenSealEagle");
-            Hang("wpn_purity_seal_skull_01", new Vector3(c.x + 0.28f * m, c.y - 0.12f * m, front + 0.03f * m), 0.5f, true, 0f, "VenSealSkull");
-            Hang("refrt_imp_aquila_01", new Vector3(c.x, top + 0.1f * m, front - 0.15f * m), 0.95f, false, 0f, "VenAquila");
+            // a seal lies on the front plate and leans with it: its line from top to bottom rests on the plate's outermost points
+            void Seal(string tpl, float x, float y, float size, string name)
+            {
+                float h = size * m, z0 = Outer(x, y + h / 2, 2), z1 = Outer(x, y - h / 2, 2);
+                if (float.IsNaN(z0) && float.IsNaN(z1)) { Plugin.Log.LogWarning("Venerable honours: no hull under " + name); return; }
+                if (float.IsNaN(z0)) z0 = z1; if (float.IsNaN(z1)) z1 = z0;
+                float lift = 0f;
+                for (int i = 1; i < 8; i++) { float f = i / 8f, z = Outer(x, y + h / 2 - h * f, 2); if (!float.IsNaN(z)) lift = Mathf.Max(lift, z - Mathf.Lerp(z0, z1, f)); }
+                Hang(tpl, new Vector3(x, y, (z0 + z1) / 2 + lift + 0.02f * m), size, true, 0f, name, Mathf.Atan2(z0 - z1, h) * Mathf.Rad2Deg);
+            }
+            Seal("wpn_purity_seal_eagle_01", c.x - 0.28f * m, c.y - 0.05f * m, 0.55f, "VenSealEagle");
+            Seal("wpn_purity_seal_skull_01", c.x + 0.28f * m, c.y - 0.12f * m, 0.5f, "VenSealSkull");
+            // the crest stands on the hull's top, just ahead of the banner (0.95 m wide: about 0.5 m high)
+            float ridge = Outer(c.x, c.z, 1);
+            if (!float.IsNaN(ridge)) Hang("refrt_imp_aquila_01", new Vector3(c.x, ridge + 0.22f * m, c.z), 0.95f, false, 0f, "VenAquila");
             Hang("banner_ultramar", new Vector3(c.x, top + 0.9f * m, back - 0.15f * m), 2.6f, true, 180f, "VenBanner");
+            Plugin.Log.LogInfo($"Venerable honours: torso {c}, hull {hull.Count / 3} triangles, top {top:0.00}, back {back:0.00}, ridge {ridge:0.00}, scale {scale:0.00}");
             if (cm && added.Count > 0)
             {
                 var infos = (cm.baseRendererInfos ?? new CharacterModel.RendererInfo[0]).ToList();

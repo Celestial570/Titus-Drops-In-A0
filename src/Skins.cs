@@ -55,6 +55,7 @@ namespace TitusDropsIn
                 body.transform.SetParent(Prefabs.Holder, false);
                 b.Template = body;
                 All.Add(b);
+                Content.Tidy(1100);
                 Plugin.Log.LogInfo($"skin {row.Name} built from Space Marine 2 in {(DateTime.Now - t0).TotalSeconds:0.0}s: {b.Stats.Meshes} meshes, {b.Stats.Triangles} triangles, {b.Painted} textures painted, {b.Decals} chapter decals, helmet on head {b.HelmetOnHead:P0}, shins on legs {b.ShinsOnLegs:P0}" +
                     (b.Stats.Missing.Count > 0 ? "; missing: " + string.Join(", ", b.Stats.Missing.Take(4)) : ""));
             }
@@ -103,7 +104,10 @@ namespace TitusDropsIn
             {
                 var painted = Paint(Pct.Load(tex, max, false), Pct.Load(tex + "_cc", max, true), Rgb(row.Primary), Rgb(row.Secondary));
                 b.Painted++; b.Stats.Textures++;
-                return Sm2Model.MakeMaterial(row.Id + "_" + tex, painted);
+                var m = Sm2Model.MakeMaterial(row.Id + "_" + tex, painted);
+                Sm2Model.Relief(m, tex, max, -1, b.Stats);
+                EdgeLight.On(m, EdgeLight.For(Rgb(row.Primary)));
+                return m;
             }
             catch (Exception e) { b.Stats.Missing.Add(tex + ": " + e.Message); return Sm2Model.DefaultMaterial(tex, max, b.Stats); }
         }
@@ -116,22 +120,28 @@ namespace TitusDropsIn
         /// </summary>
         public static Texture2D Paint(Texture2D diffuse, Texture2D mask, Color primary, Color secondary)
         {
+            using var lap = Lap.Of("SM2 paint");
             int w = diffuse.width, h = diffuse.height;
-            var d = Readback(diffuse, w, h, false);
-            var c = Readback(mask, w, h, true);
-            var outPx = new Color32[d.Length];
+            Color32[] d = Readback(diffuse, w, h, false, 0), c = Readback(mask, w, h, true, 1), outPx = Buffer(w * h, 2);
             float pr = primary.r, pg = primary.g, pb = primary.b, sr = secondary.r, sg = secondary.g, sb = secondary.b;
-            for (int i = 0; i < d.Length; i++)
+            // the shade the colour is given for: most parts are painted near it; a black-primed helmet is judged by its own paint, or it stays black
+            double sum = 0, weight = 0;
+            for (int i = 0; i < d.Length; i += 7) { float m = Mathf.Min(1f, (c[i].r + c[i].b) / 255f); sum += m * (0.3f * d[i].r + 0.59f * d[i].g + 0.11f * d[i].b) / 255f; weight += m; }
+            float shade = weight > 1 ? Mathf.Clamp((float)(sum / weight) * 1.45f, 0.12f, 0.42f) : 0.42f;
+            System.Threading.Tasks.Parallel.For(0, h, y =>
             {
+              for (int i = y * w, end = i + w; i < end; i++)
+              {
                 float r = d[i].r / 255f, g = d[i].g / 255f, bl = d[i].b / 255f;
                 float mr = c[i].r / 255f, mb = c[i].b / 255f;
                 float wgt = Mathf.Min(1f, mr + mb);
-                float lum = Mathf.Clamp((0.3f * r + 0.59f * g + 0.11f * bl) / 0.42f, 0f, 1.6f);
+                float lum = Mathf.Clamp((0.3f * r + 0.59f * g + 0.11f * bl) / shade, 0f, 1.6f);
                 float orr = r * (1 - wgt) + lum * (pr * mr + sr * mb);
                 float og = g * (1 - wgt) + lum * (pg * mr + sg * mb);
                 float ob = bl * (1 - wgt) + lum * (pb * mr + sb * mb);
                 outPx[i] = new Color32((byte)(Mathf.Clamp01(orr) * 255f), (byte)(Mathf.Clamp01(og) * 255f), (byte)(Mathf.Clamp01(ob) * 255f), 255);
-            }
+              }
+            });
             var t = new Texture2D(w, h, TextureFormat.RGBA32, true, false) { name = diffuse.name + "_painted", wrapMode = TextureWrapMode.Repeat, anisoLevel = 4 };
             t.SetPixels32(outPx);
             t.Apply(true);
@@ -140,9 +150,25 @@ namespace TitusDropsIn
             return t;
         }
 
+        /// <summary>Whether a part's masked plate is blue already (Space Marine 2 stores its own in Ultramarines paint; the cosmetic ones are grey).</summary>
+        public static bool IsBlue(Texture2D diffuse, Texture2D mask)
+        {
+            const int N = 64;
+            Color32[] d = Readback(diffuse, N, N, false, 0), c = Readback(mask, N, N, true, 1);
+            float r = 0f, g = 0f, b = 0f; int n = 0;
+            for (int i = 0; i < d.Length; i++) if (c[i].r > 127) { r += d[i].r; g += d[i].g; b += d[i].b; n++; }
+            return n == 0 || b > 1.2f * Mathf.Max(r, g);
+        }
+
+        static readonly Dictionary<(int, int), Color32[]> buffers = new Dictionary<(int, int), Color32[]>();
+        static Color32[] Buffer(int n, int slot) => buffers.TryGetValue((n, slot), out var b) ? b : buffers[(n, slot)] = new Color32[n];
+        /// <summary>Loading is over: the working buffers go, and the chapter paint masks (read again if Titus's armour is repainted later).</summary>
+        public static void DoneLoading() { buffers.Clear(); Pct.ForgetMasks(); }
+
         static bool? flips;
         /// <summary>CPU copy of a (block-compressed) texture: drawn into a render target, read back.</summary>
-        internal static Color32[] Readback(Texture src, int w, int h, bool linear)
+        /// <remarks>slot 0 and up: into a kept buffer, overwritten by the next one for that slot; -1: an array of its own.</remarks>
+        internal static Color32[] Readback(Texture src, int w, int h, bool linear, int slot = -1)
         {
             var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, linear ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB);
             Graphics.Blit(src, rt);
@@ -150,7 +176,10 @@ namespace TitusDropsIn
             var t = new Texture2D(w, h, TextureFormat.RGBA32, false, linear);
             t.ReadPixels(new Rect(0, 0, w, h), 0, 0); t.Apply(false);
             RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
-            var px = t.GetPixels32(); UnityEngine.Object.Destroy(t);
+            Color32[] px;
+            if (slot < 0) px = t.GetPixels32(); else { px = Buffer(w * h, slot); t.GetRawTextureData<Color32>().CopyTo(px); }
+            // (at once: this runs dozens of times within one frame of the loading screen, and a plain Destroy keeps every copy until its end)
+            UnityEngine.Object.DestroyImmediate(t);
             if (Flips()) Flip(px, w, h);
             return px;
         }

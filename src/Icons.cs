@@ -5,55 +5,128 @@ using UnityEngine;
 
 namespace TitusDropsIn
 {
-    /// <summary>Portraits rendered from the SM2 models; skill icons drawn in code.</summary>
+    /// <summary>Portraits, from the games' own pictures or photographed from the models; skill icons and emblems.</summary>
     public static class Icons
     {
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
 
         public static Texture2D Portrait(Color tint) => Draw(tint, 256, true);
 
-        /// <summary>Renders an SM2 model head-and-shoulders into a texture (null if the render came out blank).</summary>
-        public static Texture2D Render(GameObject template, float focusHeight, float distance, Color bg)
+        /// <summary>
+        /// A portrait photographed from a unit's own model as it stands (its rest pose), from the waist up and a little to one side: for those
+        /// whose picture in Space Marine 2 is only a thumbnail. Null if nothing came out.
+        /// </summary>
+        public static Texture2D Photo(Transform model, string name, bool honoured)
         {
-            GameObject inst = null, camGo = null, lightGo = null; RenderTexture rt = null;
+            const int layer = 31, size = 512;
+            var made = new List<GameObject>(); RenderTexture rt = null; Texture2D shot = null;
             try
             {
-                const int layer = 31, size = 256;
-                inst = UnityEngine.Object.Instantiate(template);
-                inst.SetActive(true);
-                inst.transform.position = new Vector3(0, -8000, 0);
-                inst.transform.rotation = Quaternion.Euler(0, 160, 0);
-                foreach (var t in inst.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
-                camGo = new GameObject("TitusPortraitCam");
+                var set = new GameObject("TitusPortrait"); made.Add(set);
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mesh = r is SkinnedMeshRenderer sk ? sk.sharedMesh : r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : null;
+                    if (!mesh || !r.enabled) continue;
+                    var go = new GameObject(r.name) { layer = layer };
+                    go.transform.SetPositionAndRotation(r.transform.position, r.transform.rotation); go.transform.localScale = r.transform.lossyScale;
+                    go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterials = r.sharedMaterials;
+                    go.transform.SetParent(set.transform, true);
+                }
+                set.transform.SetPositionAndRotation(new Vector3(0f, -8000f, 0f), Quaternion.Euler(0f, 155f, 0f));
+                var all = set.GetComponentsInChildren<Renderer>(); if (all.Length == 0) return null;
+                var box = all[0].bounds; foreach (var r in all) box.Encapsulate(r.bounds);
+                Light Lamp(float pitch, float yaw, float power, Color c)
+                {
+                    var go = new GameObject("TitusPortraitLight"); made.Add(go);
+                    var l = go.AddComponent<Light>(); l.type = LightType.Directional; l.intensity = power; l.color = c; l.cullingMask = 1 << layer;
+                    go.transform.rotation = Quaternion.Euler(pitch, yaw, 0f); return l;
+                }
+                Lamp(35f, -30f, 1.5f, new Color(1f, 0.95f, 0.86f)); Lamp(10f, 50f, 0.7f, new Color(0.7f, 0.8f, 1f));
+                var camGo = new GameObject("TitusPortraitCam"); made.Add(camGo);
                 var cam = camGo.AddComponent<Camera>();
-                cam.enabled = false; cam.cullingMask = 1 << layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = bg;
-                cam.fieldOfView = 30f; cam.nearClipPlane = 0.05f; cam.farClipPlane = 100f;
-                Vector3 focus = inst.transform.position + Vector3.up * focusHeight;
-                cam.transform.position = focus + new Vector3(0, 0.15f, -distance);
+                cam.enabled = false; cam.cullingMask = 1 << layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = 24f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 200f;
+                float tall = box.size.y * 0.78f; var focus = new Vector3(box.center.x, box.max.y - tall * 0.5f, box.center.z);
+                cam.transform.position = focus + new Vector3(0f, tall * 0.12f, -tall * 0.55f / Mathf.Tan(12f * Mathf.Deg2Rad) - box.extents.z);
                 cam.transform.LookAt(focus);
-                lightGo = new GameObject("TitusPortraitLight");
-                var light = lightGo.AddComponent<Light>();
-                light.type = LightType.Directional; light.intensity = 1.4f; light.cullingMask = 1 << layer;
-                light.transform.rotation = Quaternion.Euler(30, -25, 0);
-                rt = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32);
-                cam.targetTexture = rt; cam.Render();
-                var prev = RenderTexture.active; RenderTexture.active = rt;
-                var tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
-                tex.ReadPixels(new Rect(0, 0, size, size), 0, 0); tex.Apply();
-                RenderTexture.active = prev;
-                var px = tex.GetPixels32(); int differ = 0;
-                for (int i = 0; i < px.Length; i += 17) if (Math.Abs(px[i].r - px[0].r) + Math.Abs(px[i].g - px[0].g) + Math.Abs(px[i].b - px[0].b) > 24) differ++;
-                if (differ < 40) { UnityEngine.Object.Destroy(tex); return null; }
-                return tex;
+                rt = RenderTexture.GetTemporary(size, size, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); cam.targetTexture = rt;
+                shot = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                Color32[] On(Color bg)
+                {
+                    cam.backgroundColor = bg; cam.Render();
+                    var prev = RenderTexture.active; RenderTexture.active = rt; shot.ReadPixels(new Rect(0, 0, size, size), 0, 0); RenderTexture.active = prev;
+                    return shot.GetPixels32();
+                }
+                // on black and on white: where the two differ is background
+                Color32[] dark = On(Color.black), pale = On(Color.white); var px = new Color32[size * size]; int drawn = 0;
+                for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+                {
+                    int i = y * size + x; var d = dark[i]; int a = 255 - Mathf.Clamp(pale[i].g - d.g, 0, 255); if (a > 128) drawn++;
+                    byte Full(byte v) => (byte)Mathf.Min(255, v * 255 / Mathf.Max(1, a));
+                    px[(size - 1 - y) * size + x] = new Color32(Full(d.r), Full(d.g), Full(d.b), (byte)a);
+                }
+                if (drawn < size * size / 50) { Plugin.Log.LogWarning($"portrait of {name}: nothing drawn"); return null; }
+                return Framed(px, size, size, name, 0.86f, 1.2f, honoured);
             }
-            catch (Exception e) { Plugin.Log.LogWarning("portrait render: " + e.Message); return null; }
+            catch (Exception e) { Plugin.Log.LogWarning($"portrait of {name}: {e.Message}"); return null; }
             finally
             {
                 if (rt) RenderTexture.ReleaseTemporary(rt);
-                if (inst) UnityEngine.Object.Destroy(inst);
-                if (camGo) UnityEngine.Object.Destroy(camGo);
-                if (lightGo) UnityEngine.Object.Destroy(lightGo);
+                if (shot) UnityEngine.Object.Destroy(shot);
+                foreach (var go in made) if (go) UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        /// <summary>
+        /// A character's picture as a portrait: cut to what is drawn in it (head and shoulders of a tall one), lit up, on a dark blue field
+        /// with a brass frame. SM2's pictures are small, dark figures on nothing, lost at the size of a menu's buttons.
+        /// </summary>
+        /// <param name="src">pixels, top row first</param>
+        /// <param name="honoured">on gold instead of blue (the Venerable Dreadnought, told from his brother at a glance)</param>
+        public static Texture2D Framed(Color32[] src, int w, int h, string name, float zoom = 1f, float gamma = 0.72f, bool honoured = false)
+        {
+            const int size = 192, edge = 6;
+            int x0 = w, y0 = h, x1 = -1, y1 = -1;
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                if (src[y * w + x].a > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+            if (x1 <= x0 || y1 <= y0) { x0 = y0 = 0; x1 = w - 1; y1 = h - 1; }
+            // a square from the top of the head down, as wide as the figure
+            float side = Mathf.Min(Mathf.Max(x1 - x0 + 1, (y1 - y0 + 1) * 0.7f), Mathf.Max(x1 - x0 + 1, y1 - y0 + 1)) * 1.04f * zoom, cx = (x0 + x1) * 0.5f, top = y0 - side * 0.03f;
+            Color At(float fx, float fy)
+            {
+                int ax = Mathf.FloorToInt(fx), ay = Mathf.FloorToInt(fy); float tx = fx - ax, ty = fy - ay; Color sum = Color.clear;
+                for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++)
+                {
+                    int px = ax + i, py = ay + j; if (px < 0 || py < 0 || px >= w || py >= h) continue;
+                    Color c = src[py * w + px]; float k = (i == 0 ? 1f - tx : tx) * (j == 0 ? 1f - ty : ty) * c.a;
+                    sum.r += c.r * k; sum.g += c.g * k; sum.b += c.b * k; sum.a += k;
+                }
+                if (sum.a > 1e-4f) { sum.r /= sum.a; sum.g /= sum.a; sum.b /= sum.a; }
+                return sum;
+            }
+            var outPx = new Color32[size * size]; float step = side / size;
+            for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+            {
+                float u = (x + 0.5f) / size * 2f - 1f, v = (y + 0.5f) / size * 2f - 1f;   // v: 1 at the top
+                float glow = Mathf.Clamp01(1f - Mathf.Sqrt(u * u + (v - 0.15f) * (v - 0.15f)) * 0.85f);
+                Color c = honoured ? Color.Lerp(new Color(0.09f, 0.05f, 0.02f), new Color(0.72f, 0.52f, 0.2f), glow * glow) : Color.Lerp(new Color(0.03f, 0.05f, 0.11f), new Color(0.24f, 0.36f, 0.62f), glow * glow);
+                // (four samples where the picture is shrunk)
+                Color a = Color.clear; float sx = cx - side * 0.5f + x * step, sy = top + (size - 1 - y) * step;
+                for (int q = 0; q < 4; q++) { var p = At(sx + (q % 2 + 0.5f) * step * 0.5f, sy + (q / 2 + 0.5f) * step * 0.5f); a.r += p.r * p.a; a.g += p.g * p.a; a.b += p.b * p.a; a.a += p.a; }
+                if (a.a > 1e-3f) { a.r /= a.a; a.g /= a.a; a.b /= a.a; a.a *= 0.25f; }
+                Color lit = new Color(Mathf.Pow(a.r, gamma) * 1.06f, Mathf.Pow(a.g, gamma) * 1.06f, Mathf.Pow(a.b, gamma) * 1.06f);
+                c = Color.Lerp(c, lit, a.a);
+                int e = Mathf.Min(Mathf.Min(x, size - 1 - x), Mathf.Min(y, size - 1 - y));
+                if (e < edge)
+                {
+                    float shade = (x < edge && x <= y ? 1.15f : y >= size - edge ? 1.25f : 0.8f) * (e == 0 || e == edge - 1 ? 0.45f : 1f);
+                    c = new Color(0.72f * shade, 0.57f * shade, 0.27f * shade);
+                }
+                c.a = 1f; outPx[y * size + x] = c;
+            }
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = name };
+            tex.SetPixels32(outPx); tex.Apply(false, false);
+            Made.Add(("portrait " + name, tex));
+            return tex;
         }
 
         public static Sprite Skill(Vector3 rgb)
@@ -91,10 +164,10 @@ namespace TitusDropsIn
         /// <summary>An enemy's portrait: the emblem of its (first) faction's artifact on its own colour.</summary>
         public static Texture2D FactionPortrait(EnemiesRow row, Color c)
         {
+            using var lap = Lap.Of("portraits");
             string f = row.Faction.Split(',')[0].Trim();
-            // the Dreadnoughts: Space Marine 2's own picture of theirs, the Venerable's on his gold
-            if (f == "imperium")
-                return (row.Id == "DREADNOUGHT" ? Allies.Portrait(DreadnoughtArt, row.Id, row.Name) : EmblemTile(DreadnoughtArt, c, 0.92f)) ?? Portrait(c);
+            // the Dreadnoughts: Space Marine 2's own picture of theirs, until they are built and photographed (Dreadnought.Build)
+            if (f == "imperium") return Allies.Portrait(DreadnoughtArt, row.Id, row.Name) ?? Portrait(c);
             var a = Sheets.Artifacts.FirstOrDefault(x => x.Controls == f);
             return (a != null ? EmblemTile(a.Emblem, c, 0.8f) : null) ?? Portrait(c);
         }
@@ -165,8 +238,6 @@ namespace TitusDropsIn
         /// <summary>Test mode: how many skill logos and skin insignia came from SM2 art, and every icon made (saved for a look).</summary>
         public static int Logos;
         static readonly HashSet<string> insigniaMade = new HashSet<string>();
-        /// <summary>Test mode: distinct legion insignia drawn on skin icons.</summary>
-        public static int Insignias => insigniaMade.Count;
         public static readonly List<(string name, Texture2D tex)> Made = new List<(string, Texture2D)>();
 
         /// <summary>A skill's logo: its SM2 UI art (weapon silhouette, ability or challenge icon) on a tile of the skill's colour.</summary>

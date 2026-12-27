@@ -11,40 +11,13 @@ namespace TitusDropsIn.States
     /// <summary>Shared pieces of Titus's Space Marine 2 abilities: effects, the clip chain, his jump pack's jets.</summary>
     static class Ability
     {
-        static bool loaded;
-        public static GameObject DashJets, SlamFx, BlastFx, Hit;
-        public static void Load()
-        {
-            if (loaded) return; loaded = true;
-            GameObject L(params string[] keys)
-            {
-                foreach (var a in keys) { try { var g = Addressables.LoadAssetAsync<GameObject>(a).WaitForCompletion(); if (g) return g; } catch { } }
-                return null;
-            }
-            // the game's own effects as its skills already hold them (the catalog's file paths are not the keys it loads by)
-            DashJets = EntityStates.Commando.DodgeState.jetEffect ?? L("RoR2/Base/Commando/CommandoDashJets.prefab");
-            SlamFx = L("RoR2/Base/Loader/LoaderGroundSlam.prefab", "RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab");
-            BlastFx = L("RoR2/Base/Toolbot/OmniExplosionVFXToolbotQuick.prefab", "RoR2/Base/Common/VFX/OmniExplosionVFXQuick.prefab");
-            Hit = EntityStates.Commando.CommandoWeapon.FirePistol2.hitEffectPrefab ?? L("RoR2/Base/Commando/HitsparkCommando.prefab");
-            Plugin.Log.LogInfo($"ability effects: jets {(bool)DashJets}, slam {(bool)SlamFx}, blast {(bool)BlastFx}");
-        }
-
         /// <summary>Flame from both of his backpack's big jets (SM2's jet_big_l / jet_big_r nodes) for a while.</summary>
         public static void Jets(TitusVisual vis, float seconds)
         {
-            Load();
-            if (!vis || !DashJets) return;
+            if (!vis) return;
             foreach (var n in new[] { "jet_big_l", "jet_big_r" })
-            {
-                var t = TitusVisual.FindDeep(vis.transform, n);
-                if (!t) continue;
-                var fx = Object.Instantiate(DashJets, t);
-                fx.transform.localPosition = Vector3.zero;
                 // the nozzles point down and back: the flame along the body's down
-                fx.transform.rotation = Quaternion.LookRotation(-vis.transform.up, vis.transform.forward);
-                Object.Destroy(fx, seconds);
-            }
-            Probe.Hit("jets");
+                WarFx.Stream("JET", TitusVisual.FindDeep(vis.transform, n), seconds, () => vis ? -vis.transform.up - vis.transform.forward * 0.35f : Vector3.down);
         }
 
         /// <summary>
@@ -86,9 +59,9 @@ namespace TitusDropsIn.States
             var vis = TitusVisual.Of(characterBody);
             if (vis) { vis.PlayFull(LastClip, row.ClipSpeed, row); Ability.Jets(vis, duration + 0.15f); }
             Row.Sfx(row.Sound, characterBody);
+            if (Random.value < 0.4f) Row.Voice(row.Voice, characterBody);
             if (characterMotor) { characterMotor.Motor.ForceUnground(); characterMotor.velocity = dir * speed + Vector3.up * 7.5f; }
             if (NetworkServer.active) characterBody.AddTimedBuff(RoR2Content.Buffs.HiddenInvincibility, duration);
-            Probe.Hit("jumpPackDash");
         }
 
         public override void FixedUpdate()
@@ -162,7 +135,7 @@ namespace TitusDropsIn.States
             {
                 rope = new GameObject("GrapnelRope").AddComponent<LineRenderer>();
                 rope.widthMultiplier = 0.04f; rope.positionCount = 2;
-                var sh = Shader.Find("Sprites/Default"); if (sh) rope.material = new Material(sh);
+                var sh = Projectiles.SpriteShader; if (sh) rope.material = new Material(sh);
                 rope.startColor = rope.endColor = new Color(0.25f, 0.25f, 0.27f);
             }
             if (target && target.healthComponent && target.healthComponent.alive) point = target.transform.position;
@@ -221,8 +194,7 @@ namespace TitusDropsIn.States
                     baseDamage = row.Damage * damageStat, baseForce = 1500f, procCoefficient = 1f, crit = RollCrit(), damageType = DamageType.Stun1s,
                     falloffModel = BlastAttack.FalloffModel.None, attackerFiltering = AttackerFiltering.NeverHitSelf, damageColorIndex = DamageColorIndex.Default
                 }.Fire();
-                if (Ability.Hit) EffectManager.SimpleImpactEffect(Ability.Hit, target.transform.position, -characterDirection.forward, true);
-                Probe.Hit("grapnelKick");
+                WarFx.Blow(target.healthComponent.body, target.transform.position, characterDirection.forward, "", true);
                 return;
             }
             var hc = target.healthComponent;
@@ -230,8 +202,7 @@ namespace TitusDropsIn.States
                 damage = row.Damage * damageStat, damageType = DamageType.Stun1s, force = characterDirection.forward * 1500f, damageColorIndex = DamageColorIndex.Default };
             hc.TakeDamage(di);
             GlobalEventManager.instance.OnHitEnemy(di, hc.gameObject); GlobalEventManager.instance.OnHitAll(di, hc.gameObject);
-            if (Ability.Hit) EffectManager.SimpleImpactEffect(Ability.Hit, target.transform.position, -characterDirection.forward, true);
-            Probe.Hit("grapnelKick");
+            WarFx.Blow(target.healthComponent.body, target.transform.position, characterDirection.forward, "", true);
         }
 
         public override void OnExit() { if (rope) Object.Destroy(rope.gameObject); base.OnExit(); }
@@ -249,10 +220,17 @@ namespace TitusDropsIn.States
         public override void OnEnter()
         {
             base.OnEnter();
-            Ability.Load();
             row = Row.Get("JUMP_SLAM");
             var aim = GetAimRay();
             dest = Physics.Raycast(aim, out var hit, row.Range, LayerIndex.world.mask, QueryTriggerInteraction.Ignore) ? hit.point : aim.GetPoint(row.Range * 0.6f);
+            // onto the enemy he aims at, not the ground the aim meets far behind it (that carried him clean over it)
+            if (Util.CharacterSpherecast(gameObject, aim, 1f, out var on, row.Range, LayerIndex.world.mask | LayerIndex.entityPrecise.mask, QueryTriggerInteraction.UseGlobal))
+            {
+                var box = on.collider ? on.collider.GetComponent<HurtBox>() : null;
+                var prey = box && box.healthComponent ? box.healthComponent.body : null;
+                if (prey && prey.teamComponent && FriendlyFireManager.ShouldDirectHitProceed(prey.healthComponent, GetTeam()))
+                    dest = Physics.Raycast(prey.corePosition, Vector3.down, out var under, 60f, LayerIndex.world.mask, QueryTriggerInteraction.Ignore) ? under.point : prey.footPosition;
+            }
             Vector3 flat = dest - transform.position; flat.y = 0f;
             if (flat.magnitude > row.Range) dest = transform.position + flat.normalized * row.Range;
             if (flat.sqrMagnitude > 0.01f && characterDirection) characterDirection.forward = flat.normalized;
@@ -329,7 +307,7 @@ namespace TitusDropsIn.States
             if (vis) vis.Player.HitStop(0.12f, 0.06f);
             Footwork.Of(characterBody)?.Impact(1.6f);
             Footwork.Shake(at, 1.2f, 25f, 0.4f);
-            if (Ability.SlamFx) EffectManager.SpawnEffect(Ability.SlamFx, new EffectData { origin = at, scale = row.ShockRadius }, false);
+            WarFx.Spawn("GROUND_SLAM", at, row.ShockRadius);
             // (the blow is dealt where he is steered: a client's slam did no damage when this was a server blast)
             LastHits = Ability.Blast(characterBody, at, row.ShockRadius, row.Damage * damageStat, DamageType.Stun1s, 1800f, RollCrit(), authority: true);
             Slams++; landedHit = true;
@@ -355,7 +333,6 @@ namespace TitusDropsIn.States
         public override void OnEnter()
         {
             base.OnEnter();
-            Ability.Load();
             row = Row.Get("STOMP");
             float start = row.Interval, speed = Mathf.Max(0.1f, row.ClipSpeed);
             strikeAt = (TitusVisual.ClipTime(row.ClipStrike, 0) - start) / speed;
@@ -380,9 +357,8 @@ namespace TitusDropsIn.States
                 if (Physics.Raycast(at + Vector3.up, Vector3.down, out var g, 3f, LayerIndex.world.mask)) at = g.point;
                 Row.Sfx(Row.List(row.Sound)[0], characterBody);
                 // (every machine runs the stomp: each draws its own effect; sent on, it showed two and three times over)
-                if (Ability.SlamFx) EffectManager.SpawnEffect(Ability.SlamFx, new EffectData { origin = at, scale = row.ShockRadius }, false);
+                WarFx.Spawn("GROUND_SLAM", at, row.ShockRadius);
                 LastHits = Ability.Blast(characterBody, at, row.ShockRadius, row.Damage * damageStat, DamageType.Stun1s, 2400f, RollCrit());
-                Probe.Hit("stomp");
             }
             if (isAuthority && fixedAge >= duration) outer.SetNextStateToMain();
         }

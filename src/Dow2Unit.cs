@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace TitusDropsIn
@@ -65,8 +67,9 @@ namespace TitusDropsIn
         };
         public const string AssaultCannonModel = "art/race_marine/troops_wargear/weapons_ranged/assault_cannon_terminator/assault_cannon_terminator.model";
 
-        /// <summary>A chapter's team colours (linear 0..1 RGB): primary, secondary, trim; the badge channel is left as painted.</summary>
-        public struct TeamColours { public Color Primary, Secondary, Trim; }
+        /// <summary>A chapter's team colours (linear 0..1 RGB): primary, secondary, trim; and the chapter, craftworld or clan badge it wears in place of
+        /// the one its model names (an archive path; null: the model's own; "none": no such badge). Rank and aspect badges stay the model's.</summary>
+        public struct TeamColours { public Color Primary, Secondary, Trim; public string Badge; }
         /// <summary>Blood Ravens: dark red armour, bone secondary, silver trim.</summary>
         public static readonly TeamColours BloodRavens = new TeamColours
         {
@@ -75,10 +78,10 @@ namespace TitusDropsIn
 
         public sealed class Report
         {
-            public int Bones, Renderers, Submeshes, Vertices, Triangles, Materials, Tinted, Normals;
+            public int Bones, Renderers, Submeshes, Vertices, Triangles, Materials, Tinted, Normals, Glows;
             public float Height, Top;
             public readonly List<string> Missing = new List<string>();
-            public override string ToString() => $"{Bones} bones, {Renderers} renderers ({Submeshes} submeshes, {Vertices} vertices, {Triangles} triangles), {Materials} materials ({Tinted} team-coloured, {Normals} normal maps), {Height:0.00} m to the helmet top ({Top:0.00} m to the exhausts)";
+            public override string ToString() => $"{Bones} bones, {Renderers} renderers ({Submeshes} submeshes, {Vertices} vertices, {Triangles} triangles), {Materials} materials ({Tinted} team-coloured, {Normals} normal maps, {Glows} glowing), {Height:0.00} m to the helmet top ({Top:0.00} m to the exhausts)";
         }
         public static Report LastReport;
 
@@ -96,6 +99,7 @@ namespace TitusDropsIn
         /// </summary>
         static void HangAsClips(Dictionary<string, Transform> built, string unit, string animProfile)
         {
+            using var lap = Lap.Of("DoW2 units");
             var prof = animProfile != null && Dow2Animator.Named.TryGetValue(animProfile, out var np) ? np : Dow2Animator.ProfileFor(unit);
             var bones = new Dictionary<string, Transform>(StringComparer.OrdinalIgnoreCase);
             foreach (var kv in built) bones[kv.Key] = kv.Value;
@@ -268,7 +272,7 @@ namespace TitusDropsIn
                 try
                 {
                     bool team = bm.Team != null && !bm.Team.StartsWith("art/defaults/", StringComparison.Ordinal);
-                    dif = TintedDiffuse(bm.Diffuse, team ? bm.Team : null, max, tc);
+                    dif = TintedDiffuse(bm.Diffuse, team ? bm.Team : null, max, tc, BadgesOf(bm.Source));
                     if (team) rep.Tinted++;
                 }
                 catch (Exception e) { rep.Missing.Add(bm.Diffuse + ": " + e.Message); }
@@ -276,6 +280,7 @@ namespace TitusDropsIn
             Material m;
             if (Sm2Model.Template != null) m = Sm2Model.MakeMaterial(Path.GetFileNameWithoutExtension(bm.Diffuse ?? "dow2"), dif);
             else { m = bm.Unity; if (dif != null) m.mainTexture = dif; }
+            EdgeLight.On(m, 0.55f);
             m.name = "DOW2_" + Path.GetFileNameWithoutExtension(bm.Diffuse ?? bm.Source.Name);
             if (bm.Normal != null && !bm.Normal.StartsWith("art/defaults/", StringComparison.Ordinal))
             {
@@ -290,13 +295,62 @@ namespace TitusDropsIn
                 }
                 catch (Exception e) { rep.Missing.Add(bm.Normal + ": " + e.Message); }
             }
+            try { Face(m, bm.Diffuse); } catch (Exception e) { rep.Missing.Add(bm.Diffuse + ": " + e.Message); }
+            try { if (Glow(m, bm.Diffuse, bm.Emissive, max)) rep.Glows++; }
+            catch (Exception e) { rep.Missing.Add(bm.Emissive + ": " + e.Message); }
             return m;
         }
 
-        /// <summary>The diffuse decoded on the CPU, the team mask painted in, re-uploaded with mips (cached).</summary>
-        public static Texture2D TintedDiffuse(string difPath, string temPath, int max, TeamColours tc)
+        /// <summary>DoW II's faces are painted for its own bright camera light: lifted here until their skin shows (the darkest the most).</summary>
+        public static void Face(Material m, string difPath)
         {
-            string key = difPath + "|" + temPath + "|" + max + "|" + tc.Primary + tc.Secondary + tc.Trim;
+            if (difPath == null || difPath.IndexOf("/heads/", StringComparison.OrdinalIgnoreCase) < 0 || difPath.IndexOf("helm", StringComparison.OrdinalIgnoreCase) >= 0) return;
+            var px = Decode(Dow2Files.Read(difPath), difPath, 64, out int w, out int h);
+            // the middle of the picture is the face
+            float sum = 0f; int n = 0;
+            for (int y = h * 3 / 10; y < h * 7 / 10; y++) for (int x = w * 3 / 10; x < w * 7 / 10; x++) { var p = px[y * w + x]; sum += (0.3f * p.r + 0.59f * p.g + 0.11f * p.b) / 255f; n++; }
+            float lift = n > 0 ? Mathf.Clamp(0.62f / Mathf.Max(0.05f, sum / n), 1.15f, 2f) : 1.15f;
+            m.color = new Color(lift, lift, lift, 1f);
+        }
+
+        static readonly Dictionary<string, Texture2D> glows = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// The light DoW II paints on a model: eye lenses, spirit stones, the Avatar's molten cracks, a hellblade's edge, plasma coils. Its
+        /// _emi map is a grey mask of how strongly the painted colour shines, so the glow is the diffuse times the mask. (False: no glow.)
+        /// </summary>
+        public static bool Glow(Material m, string difPath, string emiPath, int max)
+        {
+            using var lap = Lap.Of("DoW2 glow");
+            if (string.IsNullOrEmpty(emiPath) || string.IsNullOrEmpty(difPath) || emiPath.StartsWith("art/defaults/", StringComparison.Ordinal) || !m.HasProperty("_EmTex")) return false;
+            if (!glows.TryGetValue(emiPath, out var t) || (t == null && !ReferenceEquals(t, null)))
+            {
+                var em = Decode(Dow2Files.Read(emiPath), emiPath, Math.Min(max, 512), out int w, out int h);
+                var df = Decode(Dow2Files.Read(difPath), difPath, Math.Min(max, 512), out int dw, out int dh);
+                float most = 0f;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        var e = em[y * w + x];
+                        // (a few maps are a faint grey all over: that is not light)
+                        float k = Mathf.Clamp01((Mathf.Max(e.r, e.g, e.b) / 255f - 0.1f) / 0.6f);
+                        most = Mathf.Max(most, k);
+                        var d = df[Math.Min(dh - 1, y * dh / h) * dw + Math.Min(dw - 1, x * dw / w)];
+                        em[y * w + x] = new Color32((byte)(d.r * k), (byte)(d.g * k), (byte)(d.b * k), 255);
+                    }
+                t = most > 0.1f ? Upload(em, w, h, false, "DOW2_" + Path.GetFileNameWithoutExtension(emiPath)) : null;
+                glows[emiPath] = t;
+            }
+            if (!t) return false;
+            m.SetTexture("_EmTex", t); m.SetColor("_EmColor", Color.white); m.SetFloat("_EmPower", 2.2f);
+            return true;
+        }
+
+        /// <summary>The diffuse decoded on the CPU, the team mask painted in, re-uploaded with mips (cached).</summary>
+        public static Texture2D TintedDiffuse(string difPath, string temPath, int max, TeamColours tc, string badges = null)
+        {
+            using var lap = Lap.Of("DoW2 paint");
+            string key = difPath + "|" + temPath + "|" + max + "|" + tc.Primary + tc.Secondary + tc.Trim + "|" + badges + "|" + tc.Badge;
             if (tinted.TryGetValue(key, out var t) && t) return t;
             var px = Decode(Dow2Files.Read(difPath), difPath, max, out int w, out int h);
             if (temPath != null)
@@ -304,6 +358,7 @@ namespace TitusDropsIn
                 var tem = Decode(Dow2Files.Read(temPath), temPath, max, out int tw, out int th);
                 TeamTint(px, w, h, tem, tw, th, tc);
             }
+            PaintBadges(px, w, h, badges, tc.Badge);
             t = Upload(px, w, h, false, "DOW2_" + Path.GetFileNameWithoutExtension(difPath) + (temPath != null ? "_team" : ""));
             tinted[key] = t;
             return t;
@@ -313,6 +368,7 @@ namespace TitusDropsIn
         /// normal maps carry something else there.</summary>
         public static Texture2D NormalMap(string path, int max)
         {
+            using var lap = Lap.Of("DoW2 normals");
             string key = path + "|" + max;
             if (normals.TryGetValue(key, out var t) && t) return t;
             var px = Decode(Dow2Files.Read(path), path, max, out int w, out int h);
@@ -346,7 +402,7 @@ namespace TitusDropsIn
                 }
             }
             float inv = sumW > 0 && sumL > 1e-3 ? (float)(sumW / sumL) : 2f;
-            for (int y = 0; y < h; y++)
+            System.Threading.Tasks.Parallel.For(0, h, y =>
             {
                 int ty = Math.Min(th - 1, y * th / h);
                 for (int x = 0; x < w; x++)
@@ -362,6 +418,75 @@ namespace TitusDropsIn
                     float tr = (pr * a + sr * b + rr * c) * k, tg = (pg * a + sg * b + rg * c) * k, tb = (pb * a + sb * b + rb * c) * k;
                     float keep = 1f - s;
                     dif[y * w + x] = new Color32(B(p.r / 255f * keep + tr), B(p.g / 255f * keep + tg), B(p.b / 255f * keep + tb), p.a);
+                }
+            });
+        }
+
+        /// <summary>A material's badges as text (path;matrix;shift, two at most), so a prefab's component can carry them; null: none.</summary>
+        public static string BadgesOf(Dow2Material m)
+        {
+            if (m == null) return null;
+            var l = new List<string>();
+            foreach (var n in new[] { "badge1", "badge2" })
+            {
+                string tex = m.Texture(n + "Tex");
+                if (tex == null || tex.StartsWith("art/defaults/", StringComparison.Ordinal) || tex.EndsWith("/nobadge.dds", StringComparison.Ordinal)) continue;
+                if (!m.Vars.TryGetValue(n + "MatrixRow1Row2", out var mx) || !m.Vars.TryGetValue(n + "Translate", out var tr) || mx.Floats == null || tr.Floats == null || mx.Floats.Length < 4 || tr.Floats.Length < 2) continue;
+                if (Math.Abs(mx.Floats[0] * mx.Floats[3] - mx.Floats[1] * mx.Floats[2]) < 0.05f) continue;   // (placed nowhere)
+                l.Add(tex + ";" + string.Join(";", mx.Floats.Take(4).Concat(tr.Floats.Take(2)).Select(f => f.ToString("R", CultureInfo.InvariantCulture))));
+            }
+            return l.Count == 0 ? null : string.Join("|", l);
+        }
+
+        /// <summary>The badge worn where the model names this one: its own chapter's, craftworld's or clan's (null: none there).</summary>
+        static string Worn(string path, string own)
+        {
+            if (string.IsNullOrEmpty(own)) return path;
+            string n = Path.GetFileNameWithoutExtension(path);
+            // the company's number is the Blood Ravens' Fourth
+            if (n.StartsWith("sm_rank_4thcompany", StringComparison.Ordinal)) return own.IndexOf("bloodravens", StringComparison.Ordinal) >= 0 ? path : null;
+            bool chapter = n == "sons_of_horus" || n.StartsWith("chaos_", StringComparison.Ordinal) || (n.StartsWith("sm_", StringComparison.Ordinal) && !n.StartsWith("sm_rank", StringComparison.Ordinal))
+                || (n.StartsWith("ork_", StringComparison.Ordinal) && !n.StartsWith("ork_glyphs", StringComparison.Ordinal)) || (n.StartsWith("eldar_", StringComparison.Ordinal) && !n.StartsWith("eldar_aspect", StringComparison.Ordinal));
+            return !chapter ? path : own == "none" ? null : own;
+        }
+
+        /// <summary>
+        /// Lays the badges on a painted diffuse as Dawn of War II's own shader does: a badge's coordinates are the skin's times the
+        /// material's 2x2 matrix plus its shift, drawn once where they fall inside the badge, over the team colour.
+        /// </summary>
+        public static void PaintBadges(Color32[] px, int w, int h, string badges, string own)
+        {
+            if (string.IsNullOrEmpty(badges)) return;
+            foreach (var one in badges.Split('|'))
+            {
+                var f = one.Split(';'); if (f.Length != 7) continue;
+                string path = Worn(f[0], own);
+                if (path == null || !Dow2Files.Exists(path)) continue;
+                var v = f.Skip(1).Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+                var bp = Decode(Dow2Files.Read(path), path, 256, out int bw, out int bh);
+                // the badge's four corners back on the skin: only those texels are walked
+                float det = v[0] * v[3] - v[1] * v[2], u0 = 1f, u1 = 0f, v0 = 1f, v1 = 0f;
+                for (int c = 0; c < 4; c++)
+                {
+                    float x = (c & 1) - v[4], y = (c >> 1) - v[5], u = (x * v[3] - y * v[2]) / det, t = (y * v[0] - x * v[1]) / det;
+                    u0 = Math.Min(u0, u); u1 = Math.Max(u1, u); v0 = Math.Min(v0, t); v1 = Math.Max(v1, t);
+                }
+                int xa = Math.Max(0, (int)(u0 * w) - 1), xb = Math.Min(w - 1, (int)(u1 * w) + 1), ya = Math.Max(0, (int)(v0 * h) - 1), yb = Math.Min(h - 1, (int)(v1 * h) + 1);
+                for (int y = ya; y <= yb; y++) for (int x = xa; x <= xb; x++)
+                {
+                    float u = (x + 0.5f) / w, t = (y + 0.5f) / h, bu = u * v[0] + t * v[2] + v[4], bv = u * v[1] + t * v[3] + v[5];
+                    if (bu < 0f || bu >= 1f || bv < 0f || bv >= 1f) continue;
+                    float sx = Mathf.Clamp(bu * bw - 0.5f, 0f, bw - 1.001f), sy = Mathf.Clamp(bv * bh - 0.5f, 0f, bh - 1.001f); int ix = (int)sx, iy = (int)sy; sx -= ix; sy -= iy;
+                    float r = 0, g = 0, b = 0, a = 0;
+                    for (int q = 0; q < 4; q++)
+                    {
+                        var s = bp[(iy + (q >> 1)) * bw + ix + (q & 1)]; float k = ((q & 1) == 0 ? 1f - sx : sx) * ((q >> 1) == 0 ? 1f - sy : sy) * s.a / 255f;
+                        r += s.r * k; g += s.g * k; b += s.b * k; a += k;
+                    }
+                    if (a < 0.01f) continue;
+                    // the armour's wear shows through the paint a little
+                    var p = px[y * w + x]; float keep = 1f - a * 0.94f, over = 0.94f;
+                    px[y * w + x] = new Color32(B((p.r * keep + r * over) / 255f), B((p.g * keep + g * over) / 255f), B((p.b * keep + b * over) / 255f), p.a);
                 }
             }
         }
@@ -395,9 +520,11 @@ namespace TitusDropsIn
             if (i.FourCC == "DXT1" || i.FourCC == "DXT3" || i.FourCC == "DXT5")
             {
                 int bw = Math.Max(1, (w + 3) / 4), bh = Math.Max(1, (h + 3) / 4), step = i.FourCC == "DXT1" ? 8 : 16;
-                var col = new Color32[4]; var alpha = new byte[16];
-                for (int by = 0; by < bh; by++)
-                    for (int bx = 0; bx < bw; bx++, o += step)
+                int first = o, wide = w, tall = h;
+                System.Threading.Tasks.Parallel.For(0, bh, () => (new Color32[4], new byte[16]), (by, _, own) =>
+                {
+                    var (col, alpha) = own;
+                    for (int bx = 0, o = first + by * bw * step; bx < bw; bx++, o += step)
                     {
                         int c = i.FourCC == "DXT1" ? o : o + 8;
                         ushort c0 = BitConverter.ToUInt16(d, c), c1 = BitConverter.ToUInt16(d, c + 2);
@@ -428,12 +555,14 @@ namespace TitusDropsIn
                             for (int pxx = 0; pxx < 4; pxx++)
                             {
                                 int x = bx * 4 + pxx, y = by * 4 + py, n = py * 4 + pxx;
-                                if (x >= w || y >= h) continue;
+                                if (x >= wide || y >= tall) continue;
                                 var p = col[(int)(idx >> (2 * n)) & 3];
                                 if (i.FourCC != "DXT1") p.a = alpha[n];
-                                px[y * w + x] = p;
+                                px[y * wide + x] = p;
                             }
                     }
+                    return own;
+                }, _ => { });
             }
             else if (i.FourCC == null && i.PixelBytes >= 3)
             {

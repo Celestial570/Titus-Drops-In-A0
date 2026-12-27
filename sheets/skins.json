@@ -14,7 +14,8 @@
   "icon",
   "textureMax",
   "insignia",
-  "forTitus"
+  "forTitus",
+  "badge"
  ],
  "rows": [
   {
@@ -47,7 +48,8 @@
    ],
    "textureMax": 512,
    "insignia": "textures/ui/decals_icons/lpd_alpha_legion",
-   "forTitus": true
+   "forTitus": true,
+   "badge": "art/badges/units/chaos_alpha_legion.dds"
   },
   {
    "id": "RAVEN_GUARD",
@@ -57,9 +59,9 @@
    "helmetModel": "cc_sm_constructor_soldier",
    "helmetRoots": "helmet_challenge_03,helmet_challenge_03_lenses",
    "primary": [
-    30,
-    31,
-    34
+    36,
+    34,
+    29
    ],
    "secondary": [
     170,
@@ -79,7 +81,8 @@
    ],
    "textureMax": 512,
    "insignia": "textures/ui/decals_icons/lpd_raven_guard",
-   "forTitus": true
+   "forTitus": true,
+   "badge": "art/badges/units/sm_ravenguard.dds"
   },
   {
    "id": "DEATH_GUARD",
@@ -111,7 +114,8 @@
    ],
    "textureMax": 512,
    "insignia": "textures/ui/decals_icons/rpd_chaos_death_guard",
-   "forTitus": true
+   "forTitus": true,
+   "badge": "art/badges/units/chaos_deathguard.dds"
   },
   {
    "id": "NIGHT_LORDS",
@@ -143,7 +147,8 @@
    ],
    "textureMax": 512,
    "insignia": "textures/ui/decals_icons/lpd_night_lords",
-   "forTitus": true
+   "forTitus": true,
+   "badge": "art/badges/units/chaos_nightlords.dds"
   },
   {
    "id": "SALAMANDERS",
@@ -175,7 +180,8 @@
    ],
    "textureMax": 512,
    "insignia": "textures/ui/decals_icons/lpd_salamanders",
-   "forTitus": true
+   "forTitus": true,
+   "badge": "art/badges/units/sm_salamanders.dds"
   },
   {
    "id": "IMPERIAL_FISTS",
@@ -207,7 +213,8 @@
    ],
    "textureMax": 512,
    "insignia": "textures/ui/decals_icons/lpd_imperial_fists",
-   "forTitus": false
+   "forTitus": false,
+   "badge": "art/badges/units/sm_imperialfists.dds"
   }
  ]
 }

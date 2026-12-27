@@ -23,13 +23,13 @@ namespace TitusDropsIn
     ///  - every warning and error logged meanwhile.
     /// The player's own Customize Titus choices are put back before it quits.
     /// </summary>
-    public static class ForkCheck
+    public static partial class ForkCheck
     {
         public static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TitusDropsIn", "forkcheck");
         public static string Flag => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TitusDropsIn", "forkcheck.flag");
         static readonly StringBuilder report = new StringBuilder();
         static readonly Dictionary<string, int> logs = new Dictionary<string, int>();
-        static readonly List<(float t, CharacterBody attacker, CharacterBody victim, float dmg)> hits = new List<(float, CharacterBody, CharacterBody, float)>();
+        static readonly List<(float t, CharacterBody attacker, CharacterBody victim, float dmg, bool shot)> hits = new List<(float, CharacterBody, CharacterBody, float, bool)>();
         static CharacterBody titus, camTarget; static Vector3 camFrom = Vector3.right; static float camDist = 7f;
         static int shotN, fails;
         static string only = "";   // the flag's text: sections to run (empty: all)
@@ -44,6 +44,8 @@ namespace TitusDropsIn
                 Directory.CreateDirectory(Dir);
                 foreach (var f in Directory.GetFiles(Dir)) try { File.Delete(f); } catch { }
                 Application.logMessageReceived += OnLog;
+                Spy.On();
+                Plugin.Instance.gameObject.AddComponent<ForkWatch>();
                 Plugin.Log.LogInfo("[forkcheck] whole-mod check on" + (only.Length > 0 ? " (" + only + ")" : ""));
                 Plugin.Instance.StartCoroutine(SkipIntro());
                 Plugin.Instance.StartCoroutine(Run());
@@ -58,7 +60,7 @@ namespace TitusDropsIn
             if (type == LogType.Log) return;
             if (msg.StartsWith("[forkcheck]")) return;
             string key = type + ": " + (msg.Length > 220 ? msg.Substring(0, 220) : msg);
-            if (type == LogType.Exception && !string.IsNullOrEmpty(stack)) key += " @ " + stack.Split('\n').FirstOrDefault(l => l.Contains("TitusDropsIn")) ?? stack.Split('\n')[0];
+            if (type == LogType.Exception && !string.IsNullOrEmpty(stack)) key += " @ " + (stack.Split('\n').FirstOrDefault(l => l.Contains("TitusDropsIn")) ?? string.Join(" < ", stack.Split('\n').Take(4)));
             lock (logs) { logs.TryGetValue(key, out int n); logs[key] = n + 1; }
         }
 
@@ -67,6 +69,7 @@ namespace TitusDropsIn
 
         static void Shot(string name)
         {
+            if (meter) meter.SkipUntil = Time.unscaledTime + 0.4f;
             try { ScreenCapture.CaptureScreenshot(Path.Combine(Dir, $"{++shotN:000}-{Safe(name)}.png")); } catch { }
         }
         static bool StartsWithSafe(this string s, string with) => s != null && s.StartsWith(with, StringComparison.Ordinal);
@@ -113,10 +116,29 @@ namespace TitusDropsIn
                 yield return new WaitForSecondsRealtime(0.5f);
             }
             yield return new WaitForSecondsRealtime(4f);
+            if (!Content.Built)
+            {
+                // no Titus: the player is told why on the menu, and the rest of the game must work as if the mod weren't there
+                Check("notice", UnityEngine.Object.FindObjectOfType<RoR2.UI.SimpleDialogBox>(), "the reason on the main menu: " + (Plugin.Sm2Error ?? Content.Error ?? "none")); Shot("notice"); yield return new WaitForSecondsRealtime(1f);
+                RoR2.Console.instance.SubmitCmd((NetworkUser)null, "transition_command \"gamemode ClassicRun; host 0;\"");
+                float tn = Time.realtimeSinceStartup;
+                while (!PreGameController.instance && Time.realtimeSinceStartup - tn < 60f) yield return new WaitForSecondsRealtime(0.5f);
+                yield return new WaitForSecondsRealtime(3f); Shot("lobby-without-titus"); yield return new WaitForSecondsRealtime(1f);
+                if (PreGameController.instance) PreGameController.instance.StartLaunch();
+                tn = Time.realtimeSinceStartup; var lu = LocalUserManager.GetFirstLocalUser();
+                while (!lu.cachedBody && Time.realtimeSinceStartup - tn < 90f) yield return new WaitForSecondsRealtime(0.5f);
+                yield return new WaitForSecondsRealtime(12f); Shot("run-without-titus"); yield return new WaitForSecondsRealtime(1f);
+                Check("the game without the mod's content", lu.cachedBody && Exceptions() == 0, $"{(lu.cachedBody ? lu.cachedBody.GetDisplayName() + " on " + Stage.instance?.sceneDef?.cachedName : "no survivor")}; {Exceptions()} errors");
+                Finish("nothing of the mod to check"); yield break;
+            }
             Line($"build: Titus {Content.Built} ({Content.Error ?? "no error"}); skins {Skins.All.Count}/{Skins.Titus.Length}; enemies {Tyranids.All.Count}/{Sheets.Enemies.Length} ({Tyranids.Error ?? "no error"}); " +
                 $"heroes {Dow2Heroes.All.Count}; allies in the registry {AllyRegistry.Characters.Count}; armour slots {TitusArmour.Slots.Count} ({string.Join(", ", TitusArmour.Slots.Select(s => s.Id + " " + s.Options.Skip(1).Count(o => o.Available) + "/" + (s.Options.Count - 1)))}), left out: {(TitusArmour.Dropped.Count == 0 ? "none" : string.Join("; ", TitusArmour.Dropped))}");
+            Check("enemy shots built", Projectiles.Missing.Count == 0 && Projectiles.Error == null, $"{Projectiles.All.Count()} built, {Projectiles.Missing.Count} missing" + (Projectiles.Missing.Count > 0 ? ": " + string.Join("; ", Projectiles.Missing.Take(4)) : "") + (Projectiles.Error != null ? "; " + Projectiles.Error : ""));
             Check("clips", Content.ClipFailures.Count == 0, Content.ClipFailures.Count == 0 ? "every Titus clip loaded" : "failed: " + string.Join(", ", Content.ClipFailures));
             var saved = TitusArmour.Slots.ToDictionary(s => s, TitusArmour.Current);
+            // (a check that was cut short leaves its own lobby picks behind: those aren't the player's, so go back to Titus's own armour)
+            if (LobbyPicks.All(k => saved.Any(s => s.Key.Id == k.Key && s.Value >= 0 && s.Value < s.Key.Options.Count && s.Key.Options[s.Value].Id == k.Value)))
+            { foreach (var s in saved.Keys.ToArray()) saved[s] = 0; Line("the last check's armour was still on; Titus's own goes back on at the end"); }
             var user = LocalUserManager.GetFirstLocalUser();
             RoR2.ConVar.BaseConVar podVar = null; string podWas = null;
             try
@@ -148,18 +170,56 @@ namespace TitusDropsIn
             }
             try { if (podWas != null) podVar.SetString(podWas); } catch { }
             GlobalEventManager.onServerDamageDealt += OnDamage;
-            Camera.onPreCull += Cam; Camera.onPostRender += CamRestore;
+            Camera.onPreCull += Cam; Camera.onPostRender += CamRestore; Projectiles.EyeAt = CamEye;
             Tough(titus);
             foreach (var cd in UnityEngine.Object.FindObjectsOfType<CombatDirector>()) cd.enabled = false;
             ClearMonsters();
             yield return new WaitForSeconds(2.5f);
             Colliders("stage 1");
+            if (titus) Line($"light on the smoke here {WarFx.Ambient}, the ground's tint {WarFx.Ground(titus.footPosition)}, ambient {RenderSettings.ambientMode} {RenderSettings.ambientLight} x{RenderSettings.ambientIntensity}, sun {(RenderSettings.sun ? RenderSettings.sun.color + " x" + RenderSettings.sun.intensity : "none")}");
+            // "stage=NAME" and "diff=drizzle|rainstorm|monsoon" in the flag: the same checks somewhere else (names as in SceneCatalog)
+            string place = Word("stage"), hard = Word("diff");
+            if (hard != null) RoR2.Run.instance.selectedDifficulty = hard == "monsoon" ? DifficultyIndex.Hard : hard == "drizzle" ? DifficultyIndex.Easy : DifficultyIndex.Normal;
+            if (place != null)
+            {
+                var to = SceneCatalog.GetSceneDefFromSceneName(place);
+                if (!to) Check("stage " + place, false, "no such stage");
+                else
+                {
+                    RoR2.Run.instance.nextStageScene = to;
+                    yield return NextStage("moved to");
+                    if (!titus) { Finish("lost on the way to " + place); yield break; }
+                    foreach (var cd in UnityEngine.Object.FindObjectsOfType<CombatDirector>()) cd.enabled = false;
+                    ClearMonsters();
+                    yield return new WaitForSeconds(1.5f);
+                }
+            }
 
+            // "light=stage,stage,...": the units' looks in each one's light, one after the other
+            foreach (var where in (Word("light") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var to = SceneCatalog.GetSceneDefFromSceneName(where);
+                if (!to) { Check("stage " + where, false, "no such stage"); continue; }
+                RoR2.Run.instance.nextStageScene = to;
+                yield return NextStage("moved to");
+                if (!titus) { Finish("lost on the way to " + where); yield break; }
+                foreach (var cd in UnityEngine.Object.FindObjectsOfType<CombatDirector>()) cd.enabled = false;
+                ClearMonsters();
+                yield return new WaitForSeconds(1.5f);
+                yield return Safe(Light(), "in this stage's light");
+            }
             if (Want("titus")) yield return Safe(TitusSkills(), "titus skills");
             if (Want("skins")) yield return Safe(SkinsAndArmour(), "skins and armour");
+            if (Want("loadouts")) yield return Safe(Loadouts(), "every weapon and skill");
+            if (Want("pieces")) yield return Safe(Pieces(), "every armour piece");
             if (Want("shop")) yield return Safe(ShopAndAllies(), "vox relay and allies");
             if (Want("enemies")) yield return Safe(Enemies(), "enemies");
             if (Want("factions")) yield return Safe(Factions(), "faction artifacts");
+
+            if (Want("solo") && titus) yield return Safe(Solo(), "each faction alone");
+            if (Word("company") != null && titus) yield return Safe(Company(), "the whole company");
+            if (Word("war") != null && titus) yield return Safe(War(), "a long war");
+            if (Want("flow") && titus) yield return Safe(Flow(), "a run's life");
 
             // the player's choices back
             foreach (var kv in saved) try { TitusArmour.Set(kv.Key, kv.Value); } catch { }
@@ -190,7 +250,7 @@ namespace TitusDropsIn
                 foreach (var (name, tex) in Icons.Made) if (tex) File.WriteAllBytes(Path.Combine(ic, Safe(name) + ".png"), tex.EncodeToPNG());
             }
             catch (Exception e) { Plugin.Log.LogWarning("icons: " + e.Message); }
-            Camera.onPreCull -= Cam; Camera.onPostRender -= CamRestore;
+            Camera.onPreCull -= Cam; Camera.onPostRender -= CamRestore; Projectiles.EyeAt = null;
             Plugin.Instance.StartCoroutine(QuitSoon());
         }
         static IEnumerator QuitSoon() { yield return new WaitForSecondsRealtime(2f); Application.Quit(); }
@@ -211,8 +271,8 @@ namespace TitusDropsIn
 
         static void OnDamage(DamageReport r)
         {
-            if (r == null || !r.attackerBody || !r.victimBody) return;
-            if (hits.Count < 20000) hits.Add((Time.time, r.attackerBody, r.victimBody, r.damageDealt));
+            if (r == null || !r.attackerBody || !r.victimBody || r.dotType != DotController.DotIndex.None) return;   // (bleeding and burning are not blows)
+            if (hits.Count < 20000) hits.Add((Time.time, r.attackerBody, r.victimBody, r.damageDealt, r.damageInfo?.inflictor && r.damageInfo.inflictor.GetComponent<RoR2.Projectile.ProjectileController>()));
         }
 
         /// <summary>Titus can't die during the check, but still takes hits (they are counted): a deep health pool topped up.</summary>
@@ -226,7 +286,7 @@ namespace TitusDropsIn
         }
         static IEnumerator TopUp(CharacterBody b)
         {
-            while (b && b.healthComponent && b.healthComponent.alive) { b.healthComponent.HealFraction(1f, default); yield return new WaitForSeconds(1f); }
+            while (b && b.healthComponent && b.healthComponent.alive) { if (b.healthComponent.combinedHealthFraction < 0.5f) b.healthComponent.HealFraction(1f, default); yield return new WaitForSeconds(1f); }
         }
 
         static void ClearMonsters()
@@ -288,7 +348,9 @@ namespace TitusDropsIn
             public float Motion, Frames, Visible, MinFoot = 99f, MaxFoot = -99f; public int Nan, Renderers; public readonly List<float> Foot = new List<float>(), Low = new List<float>();
             public readonly List<(float t, float s)> Speed = new List<(float, float)>();
             public readonly List<string> States = new List<string>();
+            public readonly HashSet<string> Worn = new HashSet<string>();   // the game's own particles on its body (a state may hang one there itself, past the effect manager)
             public string Note = "", LowBone = ""; public readonly List<string> Clear = new List<string>(), FootLog = new List<string>(), Pops = new List<string>();
+            public readonly int SpyAt = Spy.Seen.Count, HeardAt = EnemyVoice.Heard.Values.Sum(), PlayedAt = Spy.Played.Count; public readonly Dictionary<string, int> Fx0 = new Dictionary<string, int>(WarFx.Shown);
             public float MoveTime, RunSum, TopSpeed, Barrel;   // (DoW II rigs) time spent really moving, the run's weight over it; the barrels' fastest turn
         }
 
@@ -385,6 +447,13 @@ namespace TitusDropsIn
                 if (smrs.Any(r => r && r.isVisible && r.enabled && r.gameObject.activeInHierarchy)) p.Visible++;
                 // the feet against the ground: the lowest point really drawn (every 23rd vertex, skinned) against the body's foot position;
                 // bones say nothing for the Dreadnoughts and Calgar, whose rigs carry some under the floor
+                if (p.Frames % 10 == 0)
+                    foreach (var ps in b.GetComponentsInChildren<ParticleSystem>(false).Concat(mt.GetComponentsInChildren<ParticleSystem>(false)))
+                    {
+                        if (!ps.isPlaying || !ps.GetComponent<ParticleSystemRenderer>() || !ps.GetComponent<ParticleSystemRenderer>().enabled) continue;
+                        var top0 = ps.transform; while (top0.parent && top0.parent != mt && top0.parent != b.transform && !bones.Contains(top0.parent)) top0 = top0.parent;
+                        if (p.Worn.Count < 12) p.Worn.Add(top0.name + (top0 == ps.transform ? "" : "/" + ps.name));
+                    }
                 if (Time.time >= nextFoot && b.characterMotor && b.characterMotor.isGrounded && !machines.Any(m => m && m.state != null && m.state.GetType().Name == "SpawnState"))   // (rising out of the ground)
                 {
                     nextFoot = Time.time + 0.3f;
@@ -434,13 +503,15 @@ namespace TitusDropsIn
             var lags = new List<float>();
             foreach (var h in mine)
             {
-                if (!h.victim || !p.B || (h.victim.corePosition - p.B.corePosition).magnitude > p.B.radius + h.victim.radius + 2f) continue;   // shots and spells travel
+                if (h.shot || !h.victim || !p.B || (h.victim.corePosition - p.B.corePosition).magnitude > p.B.radius + h.victim.radius + 2f) continue;   // shots and spells travel
                 melee++;
                 // the swing's fastest moment within 0.5 s before to 0.35 s after the damage (a combo's follow-through, sped up after the
                 // impact, is often faster than its wind-up: looking only before the hit found the previous swing's follow-through)
                 var win = p.Speed.Where(s => s.t <= h.t + 0.35f && s.t >= h.t - 0.5f).ToList();
                 if (win.Count == 0) continue;
-                var peak = win.OrderByDescending(s => s.s).First();
+                // of the moments nearly as fast as the fastest, the one nearest the damage: in a combo the blow before may be a touch faster
+                float top = win.Max(s => s.s);
+                var peak = win.Where(s => s.s >= top * 0.75f).OrderBy(s => Mathf.Abs(s.t - h.t)).First();
                 lags.Add(h.t - peak.t);
             }
             if (lags.Count == 0) return $"{mine.Count} hits (all at range)";
@@ -472,12 +543,17 @@ namespace TitusDropsIn
             if (!syncOk) { var blow = hits.LastOrDefault(h => h.attacker == p.B); Line(p.Name + " bone speed (ms from its last blow: m/s): " + string.Join(" ", p.Speed.Where(s => Mathf.Abs(s.t - blow.t) < 0.7f).Select(s => $"{(s.t - blow.t) * 1000f:0}:{s.s:0}")) + $"; blows at {string.Join(" ", hits.Where(h => h.attacker == p.B).Select(h => h.t.ToString("0.00")))}"); }
             if (p.Pops.Count > 0) Line($"{p.Name} pops ({p.Pops.Count}): {string.Join(" | ", p.Pops.Take(8))}");
             if (!feet) Line(p.Name + " feet: " + string.Join(" | ", p.FootLog));
+            // whose effects and sounds went with it: the game's own around a 40K fighter are listed by name
+            string Tally(IEnumerable<string> l) => string.Join(", ", l.GroupBy(x => x).OrderByDescending(g => g.Count()).Take(8).Select(g => g.Key + " x" + g.Count()));
+            string ours = string.Join(", ", WarFx.Shown.Where(k => !p.Fx0.TryGetValue(k.Key, out int n) || n < k.Value).Select(k => k.Key));
+            Line($"{p.Name} effects: ours [{ours}], the game's [{Tally(Spy.Seen.Skip(p.SpyAt))}]; {(p.Worn.Count > 0 ? "the game's particles on it [" + string.Join(", ", p.Worn) + "]; " : "")}{EnemyVoice.Heard.Values.Sum() - p.HeardAt} enemy sounds; played [{Tally(Spy.Played.Skip(p.PlayedAt))}]");
             bool ok = drawn && p.Clear.Count == 0 && animates && p.Nan == 0 && feet && (syncOk || melee == 0) && !glides;
             Check(p.Name, ok, $"drawn {p.Visible / Mathf.Max(1f, p.Frames):P0} ({p.Renderers} renderers), animates {motionPerSec:0} deg/s{(animates ? "" : " (FROZEN?)")}, NaN bones {p.Nan}, " +
                 $"feet {(p.MinFoot > 50f ? "not grounded" : $"{p.MinFoot:0.00}..{p.MaxFoot:0.00} m off the ground (lowest: {p.LowBone})")}, states [{string.Join(",", p.States)}], {sync}{(expectHits && melee == 0 && !sync.Contains("range") ? " (no hits)" : "")}{(p.Note.Length > 0 ? ", " + p.Note : "")}");
         }
 
         // ------------------------------------------------------------------------------------------------ sections
+        static readonly Dictionary<string, string> LobbyPicks = new Dictionary<string, string> { { "helmet", "D2_SGT_HELMET" }, { "pauldronL", "SOLDIER_PADL2" }, { "pauldronR", "D2_COMMANDER_PADR" }, { "backpack", "ASSAULT_JUMPPACK" }, { "torso", "TAC_TORSO" } };
         static IEnumerator Lobby()
         {
             Line("--- lobby");
@@ -485,7 +561,7 @@ namespace TitusDropsIn
             Check("lobby display", disp, disp ? "Titus stands in the lobby" : "no Titus display");
             Shot("lobby");
             if (!disp || TitusArmour.Slots.Count == 0) yield break;
-            var picks = new Dictionary<string, string> { { "helmet", "D2_SGT_HELMET" }, { "pauldronL", "SOLDIER_PADL2" }, { "pauldronR", "D2_COMMANDER_PADR" }, { "backpack", "ASSAULT_JUMPPACK" }, { "torso", "TAC_TORSO" } };
+            var picks = LobbyPicks;
             foreach (var kv in picks)
             {
                 var s = TitusArmour.Slots.FirstOrDefault(x => x.Id == kv.Key); if (s == null) continue;
@@ -495,7 +571,7 @@ namespace TitusDropsIn
             var wear = disp.GetComponent<TitusArmourWear>();
             yield return null;
             int on = wear ? wear.GetComponentsInChildren<TitusPart>(false).Count(t => t.GetComponent<Renderer>() && t.GetComponent<Renderer>().enabled && t.GetComponent<Renderer>().sharedMaterial) : 0;
-            Check("lobby armour pieces", wear && picks.All(kv => wear.Worn.TryGetValue(kv.Key, out var w) && (w == kv.Value || !TitusArmour.Slots.First(x => x.Id == kv.Key).Options.Any(o => o.Id == kv.Value))) && on > 0,
+            Check("lobby armour pieces", wear && picks.All(kv => wear.Worn.TryGetValue(kv.Key, out var w) && (w == kv.Value || !TitusArmour.Slots.First(x => x.Id == kv.Key).Options.Any(o => o.Id == kv.Value) || (kv.Value.StartsWith("D2_") && Dow2Files.Root == null))) && on > 0,
                 wear ? $"worn {string.Join(", ", wear.Worn.Select(k => k.Key + "=" + k.Value))}; {on} piece meshes drawn" : "no TitusArmourWear on the display");
             Shot("lobby-armour");
             // the window itself: opened, drawn, and catching the clicks on it
@@ -584,12 +660,41 @@ namespace TitusDropsIn
         }
         static readonly List<(Transform t, Vector3 s)> unseen = new List<(Transform, Vector3)>();
 
+        /// <summary>Titus beside the game's own Commando and one of the swarm, in this stage's light, with different strengths of edge light.</summary>
+        static IEnumerator Light()
+        {
+            Vector3 at = Flattest(out _);
+            TeleportHelper.TeleportBody(titus, at + Vector3.up * 0.2f);
+            yield return new WaitForSeconds(1f);
+            Vector3 f = Flat(titus.characterDirection.forward), side = Vector3.Cross(Vector3.up, f);
+            var commando = Spawn(UnityEngine.AddressableAssets.Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Commando/CommandoMonsterMaster.prefab").WaitForCompletion(), Ground(at + side * 2.6f - f * 0.5f), Quaternion.LookRotation(f), TeamIndex.Player, false);
+            var foe = Spawn(Tyranids.All.First(x => x.Row.Id.Contains("HORMAGAUNT")).Master, Ground(at - side * 2.8f - f * 0.5f), Quaternion.LookRotation(f), TeamIndex.Player, false);
+            camTarget = titus; camDist = 5f; camFrom = f;
+            yield return new WaitForSeconds(2f);
+            Line($"light here: ambient {RenderSettings.ambientMode} sky {RenderSettings.ambientSkyColor} equator {RenderSettings.ambientEquatorColor} ground {RenderSettings.ambientGroundColor} x{RenderSettings.ambientIntensity}; sun {(RenderSettings.sun ? RenderSettings.sun.color + " x" + RenderSettings.sun.intensity : "none")}");
+            Line($"light {EdgeLight.Light():0.00}, edge light {EdgeLight.Boost:0.00}");
+            if (commando) { commando.baseMoveSpeed = 0f; commando.RecalculateStats(); }
+            Shot("light-" + SceneCatalog.mostRecentSceneDef.cachedName); yield return new WaitForSecondsRealtime(0.6f);
+            var mats = Resources.FindObjectsOfTypeAll<Material>().Where(m => m && m.IsKeywordEnabled("FRESNEL_EMISSION") && (m.name.StartsWith("SM2_") || m.name.StartsWith("DOW2_"))).ToList();
+            foreach (var m in mats) m.SetFloat("_FresnelBoost", 0f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            Shot("light-" + SceneCatalog.mostRecentSceneDef.cachedName + "-without"); yield return new WaitForSecondsRealtime(0.6f);
+            foreach (var m in mats) m.SetFloat("_FresnelBoost", EdgeLight.Boost * EdgeLight.ShareOf(m));
+            Kill(commando); Kill(foe);
+            camTarget = null;
+        }
+
         static IEnumerator SkinsAndArmour()
         {
             var mt = titus.modelLocator.modelTransform;
             var msc = mt ? mt.GetComponent<ModelSkinController>() : null;
+            // in the open, in the stage's own light
+            TeleportHelper.TeleportBody(titus, Flattest(out _) + Vector3.up * 0.2f);
+            yield return new WaitForSeconds(1.5f);
             camTarget = titus; camDist = 5f; camFrom = Flat(titus.characterDirection.forward);
             if (!msc) { Check("skins", false, "no skin controller"); yield break; }
+            foreach (var s in TitusArmour.Slots) TitusArmour.Set(s, 0);   // each skin as it comes, not under the player's own picks
+            yield return new WaitForSeconds(0.5f);
             for (int i = 0; i < msc.skins.Length; i++)
             {
                 msc.ApplySkin(i);
@@ -598,7 +703,7 @@ namespace TitusDropsIn
                 int drawn = look ? look.GetComponentsInChildren<SkinnedMeshRenderer>(false).Count(r => r.enabled && r.sharedMaterial && r.isVisible) : 0;
                 var leg = Legion.Of(titus);
                 string gun = "no look", stray = "";
-                bool armed = look && look.RifleDrawn(out gun), whole = look && Together(look.transform, out stray);
+                bool armed = look && look.ArmedNow(out gun), whole = look && Together(look.transform, out stray);
                 Check("skin " + i + " " + (look ? look.name : "?"), look && drawn > 3 && armed && whole, $"{drawn} meshes drawn, legion {(leg != null ? leg.Name : "none")}; {gun}{stray}");
                 Shot("skin-" + i);
                 yield return null; yield return null;   // (the picture is taken at the end of the frame: not of the next skin)
@@ -620,7 +725,7 @@ namespace TitusDropsIn
                 bool ok = wear && wear.Worn.TryGetValue(s.Id, out var w) && w == s.Options[idx].Id && (!wantMeshes || on > 0);
                 string gun = "no look", stray = "";
                 var look = wear ? wear.GetComponent<TitusVisual>() : null;
-                ok &= look && look.RifleDrawn(out gun) & Together(look.transform, out stray);
+                ok &= look && look.ArmedNow(out gun) & Together(look.transform, out stray);
                 Check("armour " + s.Id + " = " + s.Options[idx].Id, ok, $"{gun}{stray}; worn {(wear && wear.Worn.TryGetValue(s.Id, out var w2) ? w2 : "-")}, {on} meshes drawn");
                 Shot("armour-" + s.Id);
                 yield return null; yield return null;
@@ -648,8 +753,9 @@ namespace TitusDropsIn
             var dir = OpenDir();
             relay.transform.position = Ground(titus.footPosition + dir * 3f);
             camTarget = titus; camFrom = Vector3.Cross(Vector3.up, dir); camDist = 8f;
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(1f);
             Shot("relay");
+            yield return null; yield return null;
             var inter = titus.GetComponent<Interactor>();
             var picker = relay.GetComponent<PickupPickerController>();
             titus.master.GiveMoney(200000);
@@ -668,6 +774,9 @@ namespace TitusDropsIn
             var bought = new List<string>(); var refused = new List<string>();
             foreach (var c in AllyRegistry.Characters.Where(c => c.InShop && c.MenuItem).OrderBy(c => c.Order))
             {
+                // arriving allies shove him about; past the menu's own reach it closes, as it should: he steps back up to it
+                float off = (titus.footPosition - relay.transform.position).magnitude;
+                if (off > 8f) { Line($"Titus was {off:0.0} m from the relay before {c.Id}: back to it"); TeleportHelper.TeleportBody(titus, Ground(relay.transform.position - dir * 3f)); yield return new WaitForSeconds(0.3f); }
                 int b0 = Shop.Bought; uint m0 = titus.master.money;
                 inter.AttemptInteraction(relay.gameObject);
                 yield return new WaitForSeconds(0.3f);
@@ -678,7 +787,8 @@ namespace TitusDropsIn
                 if (!opts[i].available) { refused.Add(c.Id + " (greyed)"); continue; }
                 picker.SubmitChoice(i);
                 yield return new WaitForSeconds(0.4f);
-                if (Shop.Bought > b0 && titus.master.money < m0) bought.Add(c.Id); else refused.Add(c.Id + " (not bought)");
+                if (Shop.Bought > b0 && titus.master.money < m0) bought.Add(c.Id);
+                else refused.Add($"{c.Id} (not bought; Titus {(titus.inputBank.aimOrigin - relay.transform.position).magnitude:0.0} m from it, reach {picker.cutoffDistance:0} m)");
             }
             foreach (var panel in UnityEngine.Object.FindObjectsOfType<RoR2.UI.PickupPickerPanel>()) UnityEngine.Object.Destroy(panel.gameObject);
             Check("vox relay menu", refused.Count == 0, $"bought {bought.Count}: {string.Join(", ", bought)}" + (refused.Count > 0 ? $"; refused {string.Join(", ", refused)}" : ""));
@@ -706,12 +816,16 @@ namespace TitusDropsIn
             Check("allies arrived", allies.Count >= bought.Count, $"{allies.Count} bodies for {bought.Count} bought (Calgar brings his guard, Martellus his turret)");
             // each one fights a target in front of it
             var target = Tyranids.All.FirstOrDefault(x => x.Row.Id == "WARRIOR" || x.Row.Id == "TYRANID_WARRIOR") ?? Tyranids.All.FirstOrDefault();
+            var field = Flattest(out _);
             foreach (var a in allies.ToList())
             {
                 if (!a || !a.healthComponent.alive) continue;
                 // "allies=Dreadnought,Gadriel" in the flag: only those whose name has one of these
                 if (only.Contains("allies=") && !only.Substring(only.IndexOf("allies=") + 7).Split(' ')[0].Split(',').Any(x => a.GetDisplayName().IndexOf(x.Trim(), StringComparison.OrdinalIgnoreCase) >= 0)) continue;
                 foreach (var o in allies) if (o && o != a) o.gameObject.SetActive(true);
+                TeleportHelper.TeleportBody(a, field + Vector3.up * 0.2f);
+                yield return new WaitForSeconds(0.8f);
+                if (!a || !a.healthComponent.alive) continue;
                 var d = Flat(a.characterDirection ? a.characterDirection.forward : a.transform.forward);
                 var dummy = target != null ? Spawn(target.Master, Ground(a.footPosition + d * 4f), Quaternion.LookRotation(-d), TeamIndex.Monster, false) : null;
                 if (dummy) { dummy.baseMaxHealth = 1e6f; dummy.RecalculateStats(); dummy.healthComponent.HealFraction(1f, default); }
@@ -793,9 +907,10 @@ namespace TitusDropsIn
             Vector3 flat = Flattest(out float off);
             TeleportHelper.TeleportBody(titus, flat + Vector3.up * 0.2f);
             yield return new WaitForSeconds(1.5f);
-            Line($"filmed on ground level within {off:0.00} m over 14 m around");
+            Line($"filmed on ground level within {off:0.00} m over 14 m around; standing near: {string.Join(", ", UnityEngine.Object.FindObjectsOfType<Renderer>().Where(r => r.enabled && (r.bounds.center - flat).magnitude < 14f && r.bounds.size.magnitude < 5f && !(r is ParticleSystemRenderer) && !r.GetComponentInParent<CharacterModel>()).Select(r => r.transform.root.name + "/" + r.name).Distinct().Take(20))}");
             var dir = OpenDir();
             Vector3 home = titus.footPosition;
+            int nth = 0;
             // "rows=A,B" in the flag: only those enemy rows
             var rows = only.Contains("rows=") ? new HashSet<string>(only.Substring(only.IndexOf("rows=") + 5).Split(' ')[0].Split(',').Select(x => x.Trim().ToUpperInvariant())) : null;
             foreach (var e in Tyranids.All)
@@ -813,6 +928,19 @@ namespace TitusDropsIn
                 var p = new Probe { B = b, Name = $"enemy {e.Row.Id} ({e.Row.Source})" };
                 yield return Measure(p, 8f, new[] { 3.0f, 6.0f });
                 Report(p, true, 8f);
+                // stunned: our own discharge over it, not the game's yellow stars
+                var hurt = b ? b.GetComponent<SetStateOnHurt>() : null;
+                if (hurt && hurt.canBeStunned && nth++ % 10 == 0)
+                {
+                    WarFx.Shown.TryGetValue("STUNNED", out int before);
+                    hurt.SetStun(1.5f);
+                    yield return new WaitForSeconds(0.7f);
+                    WarFx.Shown.TryGetValue("STUNNED", out int after);
+                    var stars = b ? b.GetComponentsInChildren<ScaleParticleSystemDuration>().Where(x => x.particleSystems.Length > 0).Select(x => x.name).ToList() : new List<string>();
+                    Check("stunned " + e.Row.Id, after > before && stars.Count == 0, $"{after - before} discharges, the game's own: {(stars.Count == 0 ? "none" : string.Join(", ", stars))}");
+                    Shot("stunned " + e.Row.Id);
+                    yield return new WaitForSeconds(0.2f);
+                }
                 Kill(b);
                 yield return new WaitForSeconds(1.2f);
                 ClearMonsters();
@@ -826,7 +954,7 @@ namespace TitusDropsIn
             }
             // nothing of a shot may outlive it
             yield return new WaitForSeconds(9f);
-            int left = UnityEngine.Object.FindObjectsOfType<ShotGhost>().Length, fx = UnityEngine.Object.FindObjectsOfType<Puffs>().Length + UnityEngine.Object.FindObjectsOfType<ShotTrail>().Length;
+            int left = UnityEngine.Object.FindObjectsOfType<ShotGhost>().Length, fx = Puffs.Live + UnityEngine.Object.FindObjectsOfType<ShotTrail>().Length;
             Check("shots all gone", left == 0 && fx == 0, $"{left} rounds and {fx} effects still there 9 s after the last enemy" + (Projectiles.Missing.Count > 0 ? "; missing art: " + string.Join(", ", Projectiles.Missing) : ""));
         }
 
@@ -864,7 +992,7 @@ namespace TitusDropsIn
             if (sent.Count > 0)
             {
                 yield return new WaitForSeconds(20f);
-                Shot("followers");
+                Volumes("followers"); Shot("followers");
                 var gone = sent.Where(c => !Shop.Alive(leader, c).Any()).Select(c => c.Id).ToList();
                 Check("allies follow", Shop.Recalled - recalled0 == sent.Count, $"{alive0}/{sent.Count} stood on stage 1; {Shop.Recalled - recalled0} called to stage 2, {sent.Count - gone.Count} standing 20 s in{(gone.Count > 0 ? " (not: " + string.Join(", ", gone) + ")" : "")}");
                 yield return new WaitForSeconds(20f);
@@ -887,6 +1015,16 @@ namespace TitusDropsIn
         // ------------------------------------------------------------------------------------------------ camera
         static Vector3 camPos0; static Quaternion camRot0; static Camera camMoved;
         static void CamRestore(Camera c) { if (camMoved && c == camMoved) { c.transform.SetPositionAndRotation(camPos0, camRot0); camMoved = null; } }
+        static Vector3 CamSpot(out Vector3 subj)
+        {
+            float h = Mathf.Clamp(camTarget.radius * 1.6f, 1f, 6f);
+            subj = camTarget.footPosition + Vector3.up * h;
+            Vector3 side = camFrom.sqrMagnitude > 0.01f ? camFrom.normalized : Vector3.right;
+            Vector3 pos = subj + side * camDist + Vector3.up * (camDist * 0.15f);
+            if (Physics.Linecast(subj, pos, out var hit, LayerIndex.world.mask)) pos = subj + (pos - subj).normalized * Mathf.Max(2f, hit.distance - 0.3f);
+            return pos;
+        }
+        static Vector3? CamEye() => camTarget ? CamSpot(out _) : (Vector3?)null;
         static void Cam(Camera c)
         {
             try
@@ -895,11 +1033,7 @@ namespace TitusDropsIn
                 Camera scene = null;
                 foreach (var r in CameraRigController.readOnlyInstancesList) if (r && r.sceneCam) { scene = r.sceneCam; break; }
                 if (c != scene) return;
-                float h = Mathf.Clamp(camTarget.radius * 1.6f, 1f, 6f);
-                Vector3 subj = camTarget.footPosition + Vector3.up * h;
-                Vector3 side = camFrom.sqrMagnitude > 0.01f ? camFrom.normalized : Vector3.right;
-                Vector3 pos = subj + side * camDist + Vector3.up * (camDist * 0.15f);
-                if (Physics.Linecast(subj, pos, out var hit, LayerIndex.world.mask)) pos = subj + (pos - subj).normalized * Mathf.Max(2f, hit.distance - 0.3f);
+                Vector3 pos = CamSpot(out var subj);
                 camPos0 = c.transform.position; camRot0 = c.transform.rotation; camMoved = c;
                 c.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(subj - pos));
             }

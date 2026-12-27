@@ -67,12 +67,30 @@ namespace TitusDropsIn
             // a menu, not a single purchase: the game's picker and its networked prompt
             Relay.AddComponent<NetworkUIPromptController>();
             var picker = Relay.AddComponent<PickupPickerController>();
-            picker.panelPrefab = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Command/CommandPickerPanel.prefab").WaitForCompletion();
+            picker.panelPrefab = Panel(Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Command/CommandPickerPanel.prefab").WaitForCompletion());
             picker.contextString = Tokens.Add("TITUS_VOX_RELAY_CONTEXT2", row.Context);
             picker.cutoffDistance = 12f;
             picker.shouldProximityHighlight = true;
             Relay.AddComponent<VoxRelay>();
             Plugin.Log.LogInfo($"Vox Relay ready: {AllyRegistry.Characters.Count} allies in its menu ({string.Join(", ", AllyRegistry.Characters.OrderBy(x => x.Order).Select(x => x.Id))}), panel {(picker.panelPrefab ? "found" : "MISSING")}");
+        }
+
+        /// <summary>The menu: the game's picker (mouse and controller both work in it), with its own title and portraits large enough to know a face by.</summary>
+        static GameObject Panel(GameObject src)
+        {
+            if (!src) return null;
+            var go = Prefabs.Clone(src, "TitusVoxRelayPanel", false);
+            try
+            {
+                string title = Tokens.Add("TITUS_VOX_RELAY_TITLE", "Vox Relay: call for reinforcements");
+                // (the first text that is not on a button is the title)
+                foreach (var t in go.GetComponentsInChildren<RoR2.UI.LanguageTextMeshController>(true))
+                    if (!t.GetComponentInParent<UnityEngine.UI.Button>()) { t.token = title; break; }
+                var panel = go.GetComponent<RoR2.UI.PickupPickerPanel>();
+                if (panel && panel.gridlayoutGroup) { panel.gridlayoutGroup.cellSize *= 1.3f; panel.gridlayoutGroup.spacing *= 1.3f; }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Vox Relay menu: " + e.Message); }
+            return go;
         }
 
         static Sprite Portrait(AllyRegistry.Character c)

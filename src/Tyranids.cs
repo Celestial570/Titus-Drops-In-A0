@@ -33,7 +33,7 @@ namespace TitusDropsIn
                     OthersSpawned++;
                     if (OtherNames.Count < 12) OtherNames.Add(b.name.Replace("(Clone)", ""));
                 }
-                catch { }
+                catch (Exception e) { Plugin.Once("counting the stage's monsters", e); }
             };
         }
 
@@ -42,7 +42,7 @@ namespace TitusDropsIn
             pack.entityStateTypes.Add(new[] { typeof(States.TyranidDeath) });
             try { BuildEruption(pack); }
             catch (Exception e) { Plugin.Log.LogWarning("Carnifex eruption: " + e.Message); }
-            bool dow2 = false; try { dow2 = Dow2Files.EnsureIndexed(); } catch { }
+            bool dow2 = false; try { dow2 = Dow2Files.EnsureIndexed(); } catch (Exception e) { Plugin.Once("reading Dawn of War II", e); }
             if (!dow2) Plugin.Log.LogInfo($"{Sheets.Enemies.Count(r => r.Source == "dow2")} Dawn of War II enemies left out: {Dow2Files.Error ?? "not found"} (optional)");
             foreach (var row in Sheets.Enemies)
             {
@@ -55,6 +55,7 @@ namespace TitusDropsIn
 
         static void BuildRow(ContentPack pack, EnemiesRow row)
         {
+            using var lap = Lap.Of("SM2 enemies");
             // a Dawn of War II unit (the Orks, the Eldar, most of the Black Crusade): built from the player's DoW II, pooled the same way
             if (row.Source == "dow2") { All.Add(Dow2Enemies.Build(pack, row)); return; }
             {
@@ -101,7 +102,7 @@ namespace TitusDropsIn
                 Printing(model);
                 // the hidden model's animator times the base monster's strikes (its hitbox curves). Nothing of it is ever drawn, so
                 // Unity would stop running it and those strikes would never land
-                foreach (var an in model.GetComponentsInChildren<Animator>(true)) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                HiddenRig.On(model.gameObject, model.GetComponentsInChildren<Animator>(true));
                 var cm = model.GetComponent<CharacterModel>();
                 if (cm)
                 {
@@ -195,7 +196,7 @@ namespace TitusDropsIn
         {
             StoneFist = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Titan/TitanPreFistProjectile.prefab").WaitForCompletion();
             var fistEffect = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/Titan/TitanFistEffect.prefab").WaitForCompletion();
-            var burst = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab").WaitForCompletion();
+            var burst = WarFx.Prefab("ERUPTION");   // (registered with the other effects; what it draws is filled in when they are built)
             var go = Prefabs.Clone(StoneFist, "SM2CarnifexEruption", true);
             var swapped = new List<string>();
             foreach (var c in go.GetComponentsInChildren<MonoBehaviour>(true))
@@ -232,7 +233,18 @@ namespace TitusDropsIn
             }
         }
 
-        public static Built Of(BodyIndex index) => All.FirstOrDefault(b => b.Body && BodyCatalog.FindBodyIndex(b.Body) == index);
+        public static Built Of(BodyIndex index)
+        {
+            // asked for each body that starts and falls: looked up once the game has numbered them all
+            if (byIndex == null)
+            {
+                if (!BodyCatalog.availability.available) return All.FirstOrDefault(b => b.Body && BodyCatalog.FindBodyIndex(b.Body) == index);
+                byIndex = new Dictionary<BodyIndex, Built>();
+                foreach (var b in All) { var i = b.Body ? BodyCatalog.FindBodyIndex(b.Body) : BodyIndex.None; if (i != BodyIndex.None) byIndex[i] = b; }
+            }
+            return byIndex.TryGetValue(index, out var found) ? found : null;
+        }
+        static Dictionary<BodyIndex, Built> byIndex;
         public static Built Of(string id) => All.FirstOrDefault(b => b.Row.Id == id);
 
         /// <summary>While the Artifact of the Hive Fleet is on (and the config switch allows it), Tyranids are among the monsters (its swarm too).</summary>
@@ -296,13 +308,6 @@ namespace TitusDropsIn
                 CardsAdded++;
             }
         }
-
-        public static int CardsIn(DirectorCardCategorySelection dccs, string faction = "tyranids") =>
-            dccs == null ? 0 : All.Count(b => InFaction(b.Row, faction) && dccs.categories.Any(c => c.cards.Any(card => card.spawnCard == b.Card)));
-
-        /// <summary>Cards in the selection that are none of the mod's enemies (0 while a faction's artifact is on).</summary>
-        public static int OthersIn(DirectorCardCategorySelection dccs) =>
-            dccs == null ? -1 : dccs.categories.Sum(c => (c.cards ?? Array.Empty<DirectorCard>()).Count(card => card != null && !All.Any(b => b.Card == card.spawnCard)));
 
         /// <summary>The rows of one faction.</summary>
         public static EnemiesRow[] Rows(string faction) => Sheets.Enemies.Where(r => InFaction(r, faction)).ToArray();
@@ -438,7 +443,6 @@ namespace TitusDropsIn
         public static int Spawned, Animated, Attacks;
         public static readonly HashSet<string> SeenIds = new HashSet<string>();
         public static readonly Dictionary<string, int> FramesById = new Dictionary<string, int>();      // test mode: most frames animated, per kind
-        public static readonly Dictionary<string, float> HeightById = new Dictionary<string, float>();  // test mode: drawn height in metres, per kind
         Transform probe, probe2; Quaternion probeLast, probe2Last; int myFrames;
         public int Frames => myFrames;
         public float DeathLength => victim ? Mathf.Max(0.8f, victimEndsAt - Time.time + 0.5f) : player && row != null ? player.Length(row.DeathClip) + 0.4f : 1f;
@@ -479,6 +483,7 @@ namespace TitusDropsIn
             if (RowId == "DREADNOUGHT") Footwork.Attach(gameObject, player, Footwork.Dreadnought);
             else if (RowId == "VENERABLE_DREADNOUGHT") Footwork.Attach(gameObject, player, Footwork.Venerable);
             else if (RowId == "CALGAR") Footwork.Attach(gameObject, player, Footwork.Calgar);
+            Tread.On(gameObject, n => nodes.TryGetValue(n, out var t) ? t : null, row.Feet);
             nodes.TryGetValue("HEAD", out probe);
             // a second bone that every clip moves (the row's right hand): a Dreadnought's or Vortex Beast's spine can hold still
             nodes.TryGetValue(row.HandR, out probe2);
@@ -502,6 +507,7 @@ namespace TitusDropsIn
             player.Throttle = true;
             Spawned++; SeenIds.Add(row.Id);
             Sounds.Play(row.SpawnSound, null, transform);
+            EnemyVoice.On(gameObject, row, body, false);
         }
 
         void Update()
@@ -699,27 +705,7 @@ namespace TitusDropsIn
         /// <summary>Where it is really going (m/s), whatever moves it: velocity, root motion or a flyer's rigidbody.</summary>
         public Vector3 Velocity; float yawRate, lastYaw, speed, moveAngle, airTime, turnOffset;
         bool noSideRun, hasBackRun;
-        /// <summary>Test mode: how far it has turned its model toward where it runs (degrees, now).</summary>
-        public float TurnOffset => turnOffset;
-        /// <summary>The legs' pace against the body's: the run's rate x the ground its clips cover, over the body's speed (1 = in step).</summary>
-        public readonly List<float>[] Cadence = { new List<float>(), new List<float>(), new List<float>() };
-        /// <summary>The planted foot's slide along the way it moves, over body speed: + the legs too slow (skating), - too fast.</summary>
-        public readonly List<float>[] Drift = { new List<float>(), new List<float>(), new List<float>() };
-        /// <summary>Test mode: samples are taken only while this is on (a drill's steady stretch, not its turns between legs).</summary>
-        public bool Sampling = true;
         public bool Turning;
-        /// <summary>Slide of the planted foot over the body's speed, moving ahead, sideways and backwards; and its slide (m/s) turning on the spot.</summary>
-        public readonly List<float>[] Slip = { new List<float>(), new List<float>(), new List<float>() };
-        public readonly List<float> TurnSlip = new List<float>();
-        /// <summary>How much of each direction's run played at most while moving (ahead, right, back, left).</summary>
-        public readonly float[] DirSeen = new float[4];
-        public void ResetSlip() { foreach (var l in Slip) l.Clear(); foreach (var l in Cadence) l.Clear(); foreach (var l in Drift) l.Clear(); TurnSlip.Clear(); for (int k = 0; k < 4; k++) DirSeen[k] = 0f; feetSeen = false; }
-
-        public static float Median(List<float> l)
-        {
-            if (l == null || l.Count == 0) return -1f;
-            var s = new List<float>(l); s.Sort(); return s[s.Count / 2];
-        }
 
         void LateUpdate()
         {
@@ -753,14 +739,6 @@ namespace TitusDropsIn
             probeLast = probe.localRotation;
         }
         Quaternion upright = Quaternion.identity;
-
-        /// <summary>Test mode: the drawn model's true height now (its skinned vertices, not the renderers' loose bounds).</summary>
-        public float DrawnHeight()
-        {
-            float lo = float.MaxValue, hi = float.MinValue;
-            foreach (var (p, _) in TyranidFit.Skinned(transform, 23)) { lo = Mathf.Min(lo, p.y); hi = Mathf.Max(hi, p.y); }
-            return hi > lo ? (hi - lo) * transform.lossyScale.y : 0f;
-        }
 
         /// <summary>Titus's execution: the matching SM2 victim clip when the creature has one.</summary>
         public void PlayVictim(string clip, float speed, Transform titusRoot, float titusDuration = -1f)

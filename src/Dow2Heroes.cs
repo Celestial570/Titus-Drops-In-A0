@@ -87,7 +87,8 @@ namespace TitusDropsIn
             {
                 string prefix = "mesh_" + System.IO.Path.GetFileNameWithoutExtension(w) + "_";
                 var g = new HeroLoadout.Group { Path = w, Meshes = rig.Renderers.Where(r => r && r.gameObject.name.StartsWith(prefix, StringComparison.Ordinal)).Select(r => r.gameObject).ToArray() };
-                try { g.Muzzle = Dow2Unit.Marker(rig, Dow2Model.Load(w), "marker_muzzle", "HeroMuzzle_" + System.IO.Path.GetFileNameWithoutExtension(w)); } catch { }
+                try { g.Muzzle = Dow2Unit.Marker(rig, Dow2Model.Load(w), "marker_muzzle", "HeroMuzzle_" + System.IO.Path.GetFileNameWithoutExtension(w)); }
+                catch (Exception e) { Plugin.Log.LogWarning($"{row.Name}: no muzzle point on {System.IO.Path.GetFileNameWithoutExtension(w)} ({e.Message}); it fires from the hand"); }
                 lo.Groups.Add(g);
             }
             var hero = new Hero { Row = row, Template = template, Scale = row.Height / Mathf.Max(0.5f, rig.Height) };
@@ -328,10 +329,9 @@ namespace TitusDropsIn
             if (hero.Row.Arrival == "teleport")
             {
                 Vector3 p = AllyRegistry.Ground(spot, leader);
-                var boom = Dow2States.Fx.Get("RoR2/Base/Common/VFX/TeleportOutBoom.prefab");
-                if (boom) EffectManager.SpawnEffect(boom, new EffectData { origin = p + Vector3.up, scale = 2.5f }, true);
-                var warp = Dow2States.Fx.Get("RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab");
-                if (warp) EffectManager.SpawnEffect(warp, new EffectData { origin = p + Vector3.up, scale = 4f }, true);
+                WarFx.Spawn("TELEPORT", p + Vector3.up, 1.2f, default(Vector3), true);
+                WarFx.Spawn("PSY_BLAST", p + Vector3.up, 3f, default(Vector3), true);
+                Cue.Play("D_VORTEX", p);
                 var m = AllyRegistry.Summon(ch, leader, p);
                 if (m) Plugin.Instance.StartCoroutine(Jolt(m, 0.9f));
                 return m;
@@ -423,7 +423,11 @@ namespace TitusDropsIn
                         if (cl && f?.GetValue(cl) is ChildLocator.NameTransformPair[] pairs)
                         {
                             for (int i = 0; i < pairs.Length; i++)
-                                if (pairs[i].name.IndexOf("Muzzle", StringComparison.OrdinalIgnoreCase) >= 0) { var to = pairs[i].name.Contains("Right") ? right : left; if (to) pairs[i].transform = to; }
+                            {
+                                // (the turret's "hands" become its two barrels)
+                                var to = pairs[i].name == "Muzzle" || pairs[i].name == "HandR" ? right : pairs[i].name == "HandL" ? left : null;
+                                if (to) pairs[i].transform = to;
+                            }
                             Plugin.Log.LogInfo($"{name}: turret {(bool)aim.Turret}, guns {(bool)aim.Guns}, muzzles {(bool)left}/{(bool)right}, named points {string.Join(", ", pairs.Select(p => p.name))}");
                         }
                         var cm = model.GetComponent<CharacterModel>();
@@ -431,6 +435,25 @@ namespace TitusDropsIn
                     }
                     catch (Exception e) { Plugin.Log.LogWarning("Tarantula model (the Engineer's turret stays): " + e.Message); }
                 }
+                // its rounds are an Imperial gun's, not the Engineer's: bolt shells, or a lascannon's beam
+                bool las = name.Contains("Las");
+                foreach (var gs in body.GetComponents<GenericSkill>())
+                {
+                    var fam = gs.skillFamily; var was = fam && fam.variants.Length > 0 ? fam.variants[0].skillDef : null;
+                    if (!was) continue;
+                    var def = UnityEngine.Object.Instantiate(was);
+                    (def as ScriptableObject).name = "DOW2" + name + "Fire"; def.skillName = def.skillNameToken = "DOW2_" + name.ToUpperInvariant() + "_FIRE";
+                    def.activationState = new EntityStates.SerializableEntityStateType(las ? typeof(Dow2States.TarantulaLascannon) : typeof(Dow2States.TarantulaBolter));
+                    if (las) { def.baseRechargeInterval = 0f; }
+                    pack.skillDefs.Add(new[] { def }); pack.entityStateTypes.Add(new[] { def.activationState.stateType });
+                    var own = ScriptableObject.CreateInstance<SkillFamily>(); (own as ScriptableObject).name = "DOW2" + name + "Family";
+                    own.variants = new[] { new SkillFamily.Variant { skillDef = def, viewableNode = new ViewablesCatalog.Node(def.skillNameToken, false, null) } };
+                    pack.skillFamilies.Add(new[] { own });
+                    typeof(GenericSkill).GetField("_skillFamily", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(gs, own);
+                    break;
+                }
+                var death = body.GetComponent<CharacterDeathBehavior>();
+                if (death) { death.deathState = new EntityStates.SerializableEntityStateType(typeof(Dow2States.TarantulaDeath)); if (!las) pack.entityStateTypes.Add(new[] { typeof(Dow2States.TarantulaDeath) }); }
                 var master = Prefabs.Clone(srcMaster, name + "Master", true);
                 master.GetComponent<CharacterMaster>().bodyPrefab = body;
                 pack.bodyPrefabs.Add(new[] { body }); pack.masterPrefabs.Add(new[] { master });
@@ -446,7 +469,6 @@ namespace TitusDropsIn
     public sealed class TarantulaAim : MonoBehaviour
     {
         public Transform Turret, Guns;
-        public float Yaw => yaw;
         CharacterBody body; Quaternion turretRest, gunsRest; float yaw, pitch;
 
         void Start()
@@ -540,7 +562,7 @@ namespace TitusDropsIn
         }
     }
 
-    /// <summary>Gabriel Angelos' presence: every ally within 20 m fights faster and moves faster while he stands (the game's Warbanner).</summary>
+    /// <summary>Gabriel Angelos' presence: every ally within 20 m fights faster and moves faster while he stands.</summary>
     public sealed class CommanderAura : MonoBehaviour
     {
         CharacterBody body; float next;
@@ -552,7 +574,7 @@ namespace TitusDropsIn
             foreach (var tc in TeamComponent.GetTeamMembers(body.teamComponent.teamIndex))
             {
                 var b = tc ? tc.body : null;
-                if (b && (b.corePosition - body.corePosition).sqrMagnitude < 400f) b.AddTimedBuff(RoR2Content.Buffs.Warbanner, 1.5f);
+                if (b && (b.corePosition - body.corePosition).sqrMagnitude < 400f) b.AddTimedBuff(Rally.Presence ? Rally.Presence : RoR2Content.Buffs.Warbanner, 1.5f);
             }
         }
     }

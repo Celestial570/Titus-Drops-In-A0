@@ -84,8 +84,6 @@ namespace TitusDropsIn
 
         uint MediaOf(Obj o) => BitConverter.ToUInt32(b, o.Off + 9);
 
-        public bool HasEvent(string name) => objs.TryGetValue(Fnv(name), out var o) && o.Type == 4;
-
         /// <summary>Layers of variants for an event: each Play action is a layer; switches take their first non-empty branch.</summary>
         public List<List<uint>> Resolve(string evName)
         {

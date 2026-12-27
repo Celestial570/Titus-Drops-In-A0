@@ -48,6 +48,8 @@ namespace TitusDropsIn.Dow2States
             var ray = GetAimRay();
             return Physics.Raycast(ray, out var hit, range, LayerIndex.world.mask | LayerIndex.entityPrecise.mask, QueryTriggerInteraction.Ignore) ? hit.point : ray.origin + ray.direction * range;
         }
+        /// <summary>The skill's own sound (heroSkills sheet), or this one when it names none.</summary>
+        protected void Fire(string otherwise) => Fx.Sfx(Row != null && Row.Sound != "none" && Sounds.Has(Row.Sound) ? Row.Sound : otherwise, characterBody);
         /// <summary>An effect here and now, on this machine: the states run on every machine, so each shows its own.</summary>
         protected void Effect(string address, Vector3 at, float scale)
         {
@@ -80,8 +82,8 @@ namespace TitusDropsIn.Dow2States
         }
         void Shoot()
         {
-            Fx.Sfx("HEAVY_BOLTER_SHOT", characterBody);
-            EffectManager.SimpleMuzzleFlash(EntityStates.Commando.CommandoWeapon.FireBarrage.effectPrefab, gameObject, HeroLoadout.MuzzleName, false);
+            Fire("HEAVY_BOLTER_SHOT");
+            WarFx.Muzzle("BOLT_MUZZLE", gameObject, HeroLoadout.MuzzleName, Row != null && Row.Id.Contains("HEAVY") ? 1.3f : 1f);
             Dow2Anim.Kick(characterBody, Row != null && Row.Id.Contains("HEAVY") ? 0.5f : 0.7f);
             if (!isAuthority) return;
             var aim = GetAimRay();
@@ -90,7 +92,7 @@ namespace TitusDropsIn.Dow2States
                 owner = gameObject, weapon = gameObject, origin = aim.origin, aimVector = aim.direction, minSpread = 0f, maxSpread = Braced ? 0.6f : 1.4f,
                 damage = Coef * damageStat * (Braced ? 1.5f : 1f), procCoefficient = 0.8f, force = 250f, falloffModel = BulletAttack.FalloffModel.None, maxDistance = 120f,
                 radius = 0.35f, smartCollision = true, isCrit = RollCrit(), muzzleName = HeroLoadout.MuzzleName,
-                tracerEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.tracerEffectPrefab, hitEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.hitEffectPrefab,
+                tracerEffectPrefab = WarFx.Get(Row != null && Row.Id.Contains("HEAVY") ? "HEAVY_TRACER" : "BOLT_TRACER"), hitEffectPrefab = WarFx.Get("BOLT_HIT"),
             }.Fire();
         }
     }
@@ -119,14 +121,16 @@ namespace TitusDropsIn.Dow2States
         void Shoot()
         {
             Dow2Anim.Kick(characterBody, 1.2f);
-            Fx.Sfx("HEAVY_BOLTER_SHOT", characterBody);
+            Fire("HEAVY_BOLTER_SHOT");
+            if (Row != null && Row.Weapon != "none") WarFx.Muzzle(Row.Id.Contains("PLASMA") ? "PLASMA_MUZZLE" : "BOLT_MUZZLE", gameObject, HeroLoadout.MuzzleName, Row.Id.Contains("CANNON") ? 1.6f : 1.1f);
             if (!isAuthority) return;
             var aim = GetAimRay();
             float dmg = Coef * damageStat * (Braced ? 1.5f : 1f);
-            if (Row != null && Row.Projectile == "MISSILE")
+            if (Row != null && Row.Projectile == "ALLY:missile")
             {
-                if (GlobalEventManager.CommonAssets.missilePrefab)
-                    MissileUtils.FireMissile(MuzzlePos(), characterBody, default(ProcChainMask), null, dmg, RollCrit(), GlobalEventManager.CommonAssets.missilePrefab, DamageColorIndex.Default, aim.direction + Vector3.up * 0.3f, 200f, false);
+                var missile = Fx.Get(Row.Projectile) ?? GlobalEventManager.CommonAssets.missilePrefab;
+                if (missile)
+                    MissileUtils.FireMissile(MuzzlePos(), characterBody, default(ProcChainMask), null, dmg, RollCrit(), missile, DamageColorIndex.Default, aim.direction + Vector3.up * 0.3f, 200f, false);
                 return;
             }
             var prefab = Row != null && Row.Projectile != "none" ? Fx.Get(Row.Projectile) : null;
@@ -152,7 +156,8 @@ namespace TitusDropsIn.Dow2States
         {
             Play("fire", attackSpeedStat, true);     // (with the beam: the charge before it is aimed, not fired)
             Dow2Anim.Kick(characterBody, 1.8f);
-            Fx.Sfx("HEAVY_BOLTER_SHOT", characterBody);
+            Fire("HEAVY_BOLTER_SHOT");
+            WarFx.Muzzle("LAS_MUZZLE", gameObject, HeroLoadout.MuzzleName, 1.2f);
             if (!isAuthority) return;
             var aim = GetAimRay();
             var tracer = Row != null && Row.Projectile != "none" ? Fx.Get(Row.Projectile) : null;
@@ -160,7 +165,7 @@ namespace TitusDropsIn.Dow2States
             {
                 owner = gameObject, weapon = gameObject, origin = aim.origin, aimVector = aim.direction, maxSpread = 0f, damage = Coef * damageStat * (Braced ? 1.5f : 1f),
                 procCoefficient = 1f, force = 900f, falloffModel = BulletAttack.FalloffModel.None, maxDistance = 160f, radius = 0.7f, stopperMask = LayerIndex.world.mask,
-                isCrit = RollCrit(), muzzleName = HeroLoadout.MuzzleName, tracerEffectPrefab = tracer, hitEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.hitEffectPrefab,
+                isCrit = RollCrit(), muzzleName = HeroLoadout.MuzzleName, tracerEffectPrefab = tracer, hitEffectPrefab = WarFx.Get("LAS_HIT"),
             }.Fire();
         }
     }
@@ -186,19 +191,17 @@ namespace TitusDropsIn.Dow2States
         }
         void Fire()
         {
-            Effect(Row?.Effect, MuzzlePos(), 1.2f);
+            Effect(Row?.Effect, MuzzlePos(), 1f);
+            Fire("D_SMITE");
+            // (the lightning is drawn on every machine toward where he aims; what it strikes and leaps to is the host's to say)
+            { var ps = new EffectData { origin = AimPoint(40f), start = MuzzlePos() }; if (WarFx.Get("PSY_BEAM")) EffectManager.SpawnEffect(WarFx.Get("PSY_BEAM"), ps, false); WarFx.Spawn("PSY_BLAST", ps.origin, 1.4f); }
             if (!NetworkServer.active) return;
             var aim = GetAimRay();
             var search = new BullseyeSearch { searchOrigin = aim.origin, searchDirection = aim.direction, maxDistanceFilter = 40f, maxAngleFilter = 20f, teamMaskFilter = TeamMask.GetEnemyTeams(GetTeam()), sortMode = BullseyeSearch.SortMode.Angle, filterByLoS = true };
             search.RefreshCandidates();
             var target = search.GetResults().FirstOrDefault();
             if (!target) return;
-            OrbManager.instance.AddOrb(new LightningOrb
-            {
-                origin = MuzzlePos(), damageValue = Coef * damageStat, isCrit = RollCrit(), bouncesRemaining = Row != null ? (int)Row.Count : 3, teamIndex = GetTeam(),
-                attacker = gameObject, procCoefficient = 0.8f, lightningType = LightningOrb.LightningType.Ukulele, damageColorIndex = DamageColorIndex.Default,
-                range = 18f, target = target, bouncedObjects = new System.Collections.Generic.List<HealthComponent>(),
-            });
+            OrbManager.instance.AddOrb(new PsyArcOrb { origin = MuzzlePos(), Damage = Coef * damageStat, Crit = RollCrit(), Leaps = Row != null ? (int)Row.Count : 3, Team = GetTeam(), Attacker = gameObject, target = target });
         }
     }
 
@@ -231,15 +234,16 @@ namespace TitusDropsIn.Dow2States
         void Strike()
         {
             bool heavy = Row != null && (Row.Projectile == "STUN" || Row.Projectile == "KNOCKBACK");
-            Fx.Sfx(heavy ? "HAMMER_SLAM" : "FIST_PUNCH_2", characterBody);
+            Fire("FIST_PUNCH_2");
+            if (heavy) Fx.Sfx("D_HAMMER_HIT", characterBody);
             var hook = Fx.Hook(characterBody); if (hook) hook.FistTime = Time.time;
             Vector3 fwd = GetAimRay().direction; fwd.y = 0f; fwd = fwd.sqrMagnitude > 1e-4f ? fwd.normalized : transform.forward;
             Vector3 core = characterBody.corePosition;
-            if (Row != null && Row.Effect != "none") Effect(Row.Effect, core + fwd * 2f, 2f);
+            if (Row != null && Row.Effect != "none") Effect(Row.Effect, core + fwd * 2f, 1.3f);
             if (heavy) Footwork.Shake(core + fwd * 2f, Row.Projectile == "KNOCKBACK" ? 1.4f : 0.7f, 20f, 0.3f);
             if (!NetworkServer.active) return;
             float force = Row != null && Row.Projectile == "KNOCKBACK" ? 5000f : heavy ? 2600f : 1200f;
-            States.Melee.Hit(characterBody, core, fwd, Row != null && Row.Radius > 0f ? Row.Radius : 4f, 80f, Coef * damageStat, 1f, RollCrit(), TypeOf(Row?.Projectile), force);
+            States.Melee.Hit(characterBody, core, fwd, Row != null && Row.Radius > 0f ? Row.Radius : 4f, 80f, Coef * damageStat, 1f, RollCrit(), TypeOf(Row?.Projectile), force, Row != null && Row.Weapon != "none" ? "power" : "");
         }
         public override InterruptPriority GetMinimumInterruptPriority() => hit ? InterruptPriority.Skill : InterruptPriority.PrioritySkill;
     }
@@ -271,10 +275,10 @@ namespace TitusDropsIn.Dow2States
             Vector3 at = characterBody.footPosition + fwd.normalized * 2f;
             float r = Row != null && Row.Radius > 0f ? Row.Radius : 9f;
             Effect(Row?.Effect, at, r);
-            Effect("RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab", at + Vector3.up, r * 0.6f);
+            Effect("POWER_BLAST", at + Vector3.up, r * 0.55f);
             Footwork.Shake(at, 3f, 40f, 0.6f);
             Dow2Anim.Impact(characterBody, 1.8f);
-            Fx.Sfx("HAMMER_SLAM", characterBody);
+            Fx.Sfx("HAMMER_SLAM", characterBody); Fire("HAMMER_SLAM");
             if (!NetworkServer.active) return;
             new BlastAttack
             {
@@ -303,7 +307,8 @@ namespace TitusDropsIn.Dow2States
             }
             launched = true;
             if (!Play("leap", 1f, false)) Play("strike0", 0.6f, false);
-            Fx.Sfx("SLAM_IMPACT", characterBody);
+            Fire("SLAM_IMPACT");
+            Effect("DUST", characterBody.footPosition, 1.2f);
         }
         public override void FixedUpdate()
         {
@@ -322,6 +327,7 @@ namespace TitusDropsIn.Dow2States
             Vector3 at = characterBody.footPosition;
             float r = Row != null && Row.Radius > 0f ? Row.Radius : 7f;
             Effect(Row?.Effect, at, r);
+            Fx.Sfx("SLAM_IMPACT", characterBody);
             Footwork.Shake(at, 1.8f, 30f, 0.4f);
             Dow2Anim.Impact(characterBody, 1.6f);
             if (!Play("strike2", 1.3f, false) && Anim) Anim.Release();   // (out of the held leap)
@@ -347,14 +353,14 @@ namespace TitusDropsIn.Dow2States
             {
                 done = true;
                 float r = Row != null ? Row.Radius : 25f, t = Row != null ? Row.Duration : 8f;
-                Effect(Row?.Effect, characterBody.corePosition, 3f);
+                Effect(Row?.Effect, characterBody.corePosition, 1.6f);
                 Fx.Sfx("SLAM_IMPACT", characterBody);
                 if (NetworkServer.active)
                     foreach (var tc in TeamComponent.GetTeamMembers(GetTeam()))
                     {
                         var b = tc ? tc.body : null;
                         if (!b || (b.corePosition - characterBody.corePosition).sqrMagnitude > r * r) continue;
-                        b.AddTimedBuff(RoR2Content.Buffs.Warbanner, t); b.AddTimedBuff(RoR2Content.Buffs.ArmorBoost, t * 0.75f);
+                        b.AddTimedBuff(Rally.Presence ? Rally.Presence : RoR2Content.Buffs.Warbanner, t); b.AddTimedBuff(RoR2Content.Buffs.ArmorBoost, t * 0.75f);
                     }
             }
             if (fixedAge >= duration && isAuthority) outer.SetNextStateToMain();
@@ -382,7 +388,7 @@ namespace TitusDropsIn.Dow2States
                 }
                 if (best)
                 {
-                    Effect("RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab", best.body.corePosition, 3f);
+                    Effect("PSY_SHIELD", best.body.corePosition, 1.8f); Fire("D_FORCE_BARRIER");
                     if (NetworkServer.active) best.AddBarrier(best.fullCombinedHealth * (Row != null ? Row.Damage : 0.3f));
                 }
             }
@@ -403,7 +409,7 @@ namespace TitusDropsIn.Dow2States
                 done = true;
                 float r = Row != null ? Row.Radius : 12f;
                 Effect(Row?.Effect, at, r);
-                Effect("RoR2/Base/Common/VFX/TeleportOutBoom.prefab", at, r * 0.5f);
+                Fire("D_VORTEX");
                 if (NetworkServer.active)
                     new BlastAttack
                     {
@@ -434,7 +440,8 @@ namespace TitusDropsIn.Dow2States
                 next = fixedAge + (Row != null ? Row.Interval : 0.5f);
                 Play("channel", 1f, true);
                 float r = Row != null ? Row.Radius : 10f;
-                Effect(Row?.Effect, at + Vector3.up, r * 0.7f);
+                Effect(Row?.Effect, at + Vector3.up, r * 0.5f);
+                Fire("D_VORTEX");
                 if (NetworkServer.active)
                     new BlastAttack
                     {
@@ -484,6 +491,68 @@ namespace TitusDropsIn.Dow2States
         static readonly System.Collections.Generic.Dictionary<CharacterMaster, HealthComponent> turrets = new System.Collections.Generic.Dictionary<CharacterMaster, HealthComponent>();
     }
 
+    /// <summary>A Tarantula's twin heavy bolters: three quick rounds from its barrels in turn.</summary>
+    public class TarantulaBolter : BaseSkillState
+    {
+        float next; int fired;
+        public override void FixedUpdate()
+        {
+            base.FixedUpdate();
+            while (fired < 3 && fixedAge >= next) { Shoot(fired % 2 == 0 ? "HandL" : "HandR"); fired++; next += 0.11f / attackSpeedStat; }
+            if (isAuthority && fixedAge >= 0.6f / attackSpeedStat) outer.SetNextStateToMain();
+        }
+        void Shoot(string muzzle)
+        {
+            Fx.Sfx("HEAVY_BOLTER_SHOT", characterBody);
+            WarFx.Muzzle("BOLT_MUZZLE", gameObject, muzzle, 1.3f);
+            if (!isAuthority) return;
+            var aim = GetAimRay();
+            new BulletAttack
+            {
+                owner = gameObject, weapon = gameObject, origin = aim.origin, aimVector = aim.direction, minSpread = 0f, maxSpread = 0.8f, damage = 0.7f * damageStat, procCoefficient = 1f, force = 200f,
+                falloffModel = BulletAttack.FalloffModel.None, maxDistance = 100f, radius = 0.25f, smartCollision = true, isCrit = RollCrit(), muzzleName = muzzle,
+                tracerEffectPrefab = WarFx.Get("HEAVY_TRACER"), hitEffectPrefab = WarFx.Get("BOLT_HIT"),
+            }.Fire();
+        }
+        public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Skill;
+    }
+
+    /// <summary>A Tarantula's lascannon: one red beam that burns through everything in its line.</summary>
+    public class TarantulaLascannon : BaseSkillState
+    {
+        public override void OnEnter()
+        {
+            base.OnEnter();
+            Fx.Sfx(Sounds.Has("D_LASCANNON") ? "D_LASCANNON" : "HEAVY_BOLTER_SHOT", characterBody);
+            WarFx.Muzzle("LAS_MUZZLE", gameObject, "Muzzle", 1f);
+            if (!isAuthority) return;
+            var aim = GetAimRay();
+            new BulletAttack
+            {
+                owner = gameObject, weapon = gameObject, origin = aim.origin, aimVector = aim.direction, maxSpread = 0f, damage = LasDamage * damageStat, procCoefficient = LasProc, force = 300f,
+                falloffModel = BulletAttack.FalloffModel.None, maxDistance = 60f, radius = 0.5f, stopperMask = LayerIndex.world.mask, isCrit = RollCrit(), muzzleName = "Muzzle",
+                tracerEffectPrefab = WarFx.Get("LAS_BEAM"), hitEffectPrefab = WarFx.Get("LAS_HIT"),
+            }.Fire();
+        }
+        const float Every = 1.2f, LasDamage = 2.4f, LasProc = 1f;
+        public override void FixedUpdate() { base.FixedUpdate(); if (isAuthority && fixedAge >= Every / attackSpeedStat) outer.SetNextStateToMain(); }
+        public override InterruptPriority GetMinimumInterruptPriority() => InterruptPriority.Skill;
+    }
+
+    /// <summary>A Tarantula destroyed or out of time: it goes up on its mount.</summary>
+    public class TarantulaDeath : GenericCharacterDeath
+    {
+        protected override bool shouldAutoDestroy => false;
+        public override void OnEnter()
+        {
+            base.OnEnter();
+            WarFx.Spawn("FRAG_BLAST", transform.position + Vector3.up * 0.6f, 2.2f);
+            Sounds.Play("D_EXPLOSION", transform.position, null, 0.8f, true);
+            DestroyModel();
+        }
+        public override void FixedUpdate() { base.FixedUpdate(); if (NetworkServer.active && fixedAge > 0.3f) EntityState.Destroy(gameObject); }
+    }
+
     /// <summary>A turret's lifetime.</summary>
     public sealed class Expire : MonoBehaviour
     {
@@ -509,7 +578,7 @@ namespace TitusDropsIn.Dow2States
             if (patient && patient.alive && ticks < n && fixedAge >= next)
             {
                 next = fixedAge + (Row != null ? Row.Interval : 0.5f); ticks++;
-                Effect(Row?.Effect, patient.body.corePosition, 1.5f);
+                if (ticks == 1) Effect(Row?.Effect, patient.body.corePosition, 1.5f);
                 if (NetworkServer.active) patient.Heal(patient.fullHealth * (Row != null ? Row.Damage : 0.45f) / n, default(ProcChainMask));
             }
             if ((fixedAge >= (Row != null ? Row.Duration : 2.5f) || !patient || !patient.alive) && isAuthority) outer.SetNextStateToMain();

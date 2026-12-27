@@ -39,6 +39,9 @@ namespace TitusDropsIn
         /// </summary>
         public static GameObject BuildProp(string modelName, int max, Sm2Model.Stats stats, string name)
         {
+            // "name#15,16": only those objects of the model (a grenade's file also holds its pin, its lever and every distance's copy)
+            HashSet<int> only = null; int hash = modelName.IndexOf('#');
+            if (hash > 0) { only = new HashSet<int>(modelName.Substring(hash + 1).Split(',').Select(int.Parse)); modelName = modelName.Substring(0, hash); }
             var t = Tpl.Load(modelName);
             var root = new GameObject(name);
             var tf = new Transform[t.Objects.Length];
@@ -57,6 +60,7 @@ namespace TitusDropsIn
             foreach (var s in t.Splits)
             {
                 if (s.Owner < 0 || s.Owner >= t.Objects.Length || string.IsNullOrEmpty(s.Texture)) continue;  // collision and shadow proxies
+                if (only != null && !only.Contains(s.Owner)) continue;
                 if (owners.Contains(t.Objects[s.Owner].Parent)) continue;                                     // lower LODs hang under LOD0
                 if ((t.Objects[s.Owner].Name ?? "").IndexOf("_SIM", StringComparison.OrdinalIgnoreCase) >= 0) continue;   // cloth simulation proxy
                 t.Decode(s, out var pos, out var uv, out var tris, out _, out _);
@@ -77,12 +81,13 @@ namespace TitusDropsIn
                 var mesh = new Mesh { name = modelName + "_" + s.Owner, indexFormat = v.Count > 65000 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
                 mesh.SetVertices(v); mesh.SetUVs(0, u); mesh.SetTriangles(tri, 0);
                 mesh.SetNormals(Sm2Model.WeldedNormals(v, tri));
+                mesh.RecalculateTangents();
                 mesh.RecalculateBounds();
                 var go = new GameObject("mesh_" + s.Texture);
                 go.transform.SetParent(node, false);
                 go.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var mr = go.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = Sm2Model.DefaultMaterial(s.Texture, max, stats);
+                mr.sharedMaterial = Sm2Model.DetailMaterial(s.Texture, max, 512, stats);
                 mr.shadowCastingMode = ShadowCastingMode.On;
                 stats.Meshes++; stats.Triangles += tri.Count / 3;
             }
@@ -99,6 +104,8 @@ namespace TitusDropsIn
             Template.transform.SetParent(Prefabs.Holder, false);
 
             Prefab = Prefabs.Clone(src, "TitusDropPod", true);
+            var seat = Prefab.GetComponent<VehicleSeat>();
+            if (seat) seat.exitVehicleContextString = Tokens.Add("TITUS_DROP_POD_EXIT", "Leave the Drop Pod");
             var ml = Prefab.GetComponent<ModelLocator>();
             var model = ml && ml.modelTransform ? ml.modelTransform : Prefab.transform;
 
@@ -210,14 +217,6 @@ namespace TitusDropsIn
 
         public static DropPodDoors Current;
         public string State => lastState;
-        public bool Forced;
-
-        /// <summary>Test mode: a landed pod that waits for its passenger's input is told to release, as a key press would.</summary>
-        public void ForceRelease()
-        {
-            var type = typeof(SurvivorPodController).Assembly.GetType("EntityStates.SurvivorPod.PreRelease");
-            if (esm && type != null) { esm.SetNextState((EntityStates.EntityState)Activator.CreateInstance(type)); Forced = true; }
-        }
 
         void Start()
         {
@@ -238,6 +237,15 @@ namespace TitusDropsIn
             }
             DropPod.Spawned++; DropPod.LastDoorAngle = 0f; DropPod.LastStates = ""; DropPod.StartHeight = transform.position.y - podRoot.position.y;
             Sounds.Play(Row.ApproachSound, null, transform);
+            jets = WarFx.Stream("POD_JET", transform, 12f, () => Vector3.down);
+        }
+
+        WarFxStream jets;
+        /// <summary>The retros cut and the ground flies: seen on every machine, each running this pod itself.</summary>
+        void Struck()
+        {
+            if (jets) jets.Stop();
+            WarFx.Spawn("POD_LAND", podRoot.position, 6f);
         }
 
         void Update()
@@ -247,11 +255,11 @@ namespace TitusDropsIn
             {
                 lastState = st;
                 if (DropPod.LastStates.Length < 200) DropPod.LastStates += (DropPod.LastStates.Length > 0 ? ">" : "") + st;
-                if (!landed && st.IndexOf("Landed", StringComparison.Ordinal) >= 0) { landed = true; DropPod.Landed++; Sounds.Play(Row.LandSound, transform.position); DropPod.LandedHeight = transform.position.y - podRoot.position.y; }
+                if (!landed && st.IndexOf("Landed", StringComparison.Ordinal) >= 0) { landed = true; DropPod.Landed++; Struck(); Sounds.Play(Row.LandSound, transform.position); DropPod.LandedHeight = transform.position.y - podRoot.position.y; }
                 if (!opening && st.IndexOf("Release", StringComparison.Ordinal) >= 0 && st.IndexOf("Pre", StringComparison.Ordinal) < 0)
                 {
                     opening = true; openAt = Time.time; DropPod.Opened++;
-                    if (!landed) { landed = true; DropPod.Landed++; }
+                    if (!landed) { landed = true; DropPod.Landed++; Struck(); }
                 }
             }
             float k = opening ? Mathf.Clamp01((Time.time - openAt) / Mathf.Max(0.05f, Row.DoorOpenSeconds)) : 0f;

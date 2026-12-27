@@ -104,7 +104,7 @@ namespace TitusDropsIn
                     body.baseArmor = Dow2Terminator.BaseArmor + (k.Id == "ASSAULT" ? 20f : 0f);   // the storm shield
                     body.baseMoveSpeed = Dow2Terminator.BaseMoveSpeed; body.baseAcceleration = Dow2Terminator.BaseAcceleration;
                     body.sprintingSpeedMultiplier = 1f; body.baseJumpPower = Dow2Terminator.BaseJumpPower; body.baseJumpCount = 1;
-                    body.portraitIcon = Dow2Terminator.Portrait() ?? Icons.Portrait(Dow2Terminator.BodyColor);
+                    body.portraitIcon = Dow2Terminator.Portrait("ui/textures/space_marines/icon_wargear/" + (k.Id == "SERGEANT" ? k.SecondaryIcon : k.PrimaryIcon)) ?? Icons.Portrait(Dow2Terminator.BodyColor);
                     var motor = k.Body.GetComponent<CharacterMotor>(); if (motor) motor.mass = Dow2Terminator.Mass;
                     var model = k.Body.GetComponent<ModelLocator>().modelTransform;
                     Dow2Terminator.Attach(model, scale, true, tmpl, "DOW2_SQUAD_" + k.Id + "_SKIN", k.Name);
@@ -155,12 +155,11 @@ namespace TitusDropsIn
         {
             if (!NetworkServer.active || !leader || !leader.master || ch == null || !Plugin.Instance) return false;
             Vector3 p = AllyRegistry.Ground(spot, leader);
-            var fx = Dow2States.Fx.Get("RoR2/Base/Common/VFX/TeleportOutBoom.prefab");
-            if (fx) EffectManager.SpawnEffect(fx, new EffectData { origin = p + Vector3.up, scale = 2.5f }, true);
+            WarFx.Spawn("TELEPORT", p + Vector3.up, 1.3f, default(Vector3), true);
             var m = AllyRegistry.Summon(ch, leader, p);
             if (!m) return false;
             Landed++;
-            Cue.Play("SLAM_IMPACT", p);
+            Cue.Play("SLAM_IMPACT", p); Cue.Play("D_TELEPORT", p);
             Plugin.Instance.StartCoroutine(Dow2Terminator.LandLater(m));
             return true;
         }

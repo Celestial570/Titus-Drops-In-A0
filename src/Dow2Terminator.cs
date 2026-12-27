@@ -102,6 +102,7 @@ namespace TitusDropsIn
             Survivor.cachedName = "Dow2Terminator";
             Survivor.bodyPrefab = Body;
             Survivor.displayPrefab = Display;
+            if (Display && !Display.GetComponent<KeyLight>()) Display.AddComponent<KeyLight>();
             Survivor.displayNameToken = "DOW2_TERMINATOR_NAME";
             Survivor.descriptionToken = Tokens.Add("DOW2_TERMINATOR_DESCRIPTION", "A veteran of the Blood Ravens' First Company in Tactical Dreadnought Armour, from Dawn of War II. Slow and nearly unstoppable: storm bolter at range, power fist up close, and a teleport homer's jump into the thick of it.");
             Survivor.outroFlavorToken = Tokens.Add("DOW2_TERMINATOR_OUTRO", "..and so he left, the planet cleansed.");
@@ -175,7 +176,8 @@ namespace TitusDropsIn
         }
 
         /// <summary>DoW II's own Terminator squad icon as the portrait (its rows run top first, Unity's bottom first).</summary>
-        internal static Texture2D Portrait()
+        /// <param name="weapon">a wargear picture laid in its lower corner, so the four Terminators can be told apart (null: none)</param>
+        internal static Texture2D Portrait(string weapon = null)
         {
             try
             {
@@ -183,7 +185,21 @@ namespace TitusDropsIn
                 var flipped = new Color32[px.Length];
                 for (int y = 0; y < h; y++) Array.Copy(px, y * w, flipped, (h - 1 - y) * w, w);
                 var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "Dow2TerminatorPortrait" };
+                if (weapon != null)
+                {
+                    var wp = Dow2Unit.UiPixels(weapon, out int ww, out int wh);
+                    int side = w * 48 / 100, x0 = w - side - w / 32, y0 = h / 32;
+                    for (int y = -2; y < side + 2; y++) for (int x = -2; x < side + 2; x++)
+                    {
+                        int px0 = x0 + x, py0 = y0 + y; if (px0 < 0 || py0 < 0 || px0 >= w || py0 >= h) continue;
+                        Color32 c = new Color32(186, 148, 70, 255);   // (a brass rim)
+                        if (x >= 0 && y >= 0 && x < side && y < side) { c = wp[Mathf.Min(wh - 1, (side - 1 - y) * wh / side) * ww + Mathf.Min(ww - 1, x * ww / side)]; c.a = 255; }
+                        flipped[py0 * w + px0] = c;
+                    }
+                    tex.name += "_" + System.IO.Path.GetFileNameWithoutExtension(weapon);
+                }
                 tex.SetPixels32(flipped); tex.Apply(false, false);
+                Icons.Made.Add(("portrait " + tex.name, tex));
                 return tex;
             }
             catch (Exception e) { Plugin.Log.LogWarning("Terminator portrait: " + e.Message); return null; }
@@ -369,7 +385,6 @@ namespace TitusDropsIn
         // ---------------------------------------------------------------- the run
         public static void Init()
         {
-            Dow2AnimTest.Init();
         }
 
         /// <summary>He arrives: the landing action once his model is up (the body spawns this frame, the rig next).</summary>
@@ -385,357 +400,6 @@ namespace TitusDropsIn
         {
             var mt = b && b.modelLocator ? b.modelLocator.modelTransform : null;
             return mt ? mt.GetComponentInChildren<Dow2Rig>(true) : null;
-        }
-    }
-
-    /// <summary>
-    /// Fork-only animation diagnostic: only while %LOCALAPPDATA%\TitusDropsIn\dow2-animtest.flag exists (deleted as it starts, so it
-    /// runs once). Skips the intro, starts a run as the Terminator, drives him (walk forward/back/strafe/turn, sprint try, fire
-    /// standing and walking, fist combo, teleport strike, assault cannon, an ally teleporting in), logs the animator and the feet, takes
-    /// side-view screenshots into Sm2Files.DataDir/shots/dow2anim, and quits the game.
-    /// </summary>
-    public static class Dow2AnimTest
-    {
-        public static string Flag => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TitusDropsIn", "dow2-animtest.flag");
-        static CharacterBody body; static string phase = "start"; static Vector3 moveDir, aimDir = Vector3.forward;
-        static bool hold1, hold2, hold4, tap3, sprint, camSide = true; static Vector3 camFrom = Vector3.right; static CharacterBody camTarget;
-        static readonly Dictionary<string, List<float>> slip = new Dictionary<string, List<float>>();
-        static readonly Dictionary<string, List<(float y, float v)>> feet = new Dictionary<string, List<(float, float)>>();
-        static int shotN; static float camDist = 7.5f;
-
-        public static void Init()
-        {
-            try
-            {
-                if (!System.IO.File.Exists(Flag)) return;
-                System.IO.File.Delete(Flag);
-                Plugin.Log.LogInfo("[animtest] Terminator animation diagnostic on");
-                Plugin.Instance.StartCoroutine(SkipIntro());
-                Plugin.Instance.StartCoroutine(Run());
-            }
-            catch (Exception e) { Plugin.Log.LogError("[animtest] " + e); }
-        }
-
-        static void Log(string s) => Plugin.Log.LogInfo("[animtest] " + s);
-
-        static IEnumerator SkipIntro()
-        {
-            while (!RoR2Application.loadFinished) yield return null;
-            bool IntroScene(out bool loaded)
-            {
-                loaded = false;
-                for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
-                {
-                    var sc = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
-                    if (sc.name == "intro") { loaded = sc.isLoaded; return true; }
-                }
-                return false;
-            }
-            if (IntroScene(out bool introLoaded))
-            {
-                float t0 = Time.realtimeSinceStartup;
-                while (Time.realtimeSinceStartup - t0 < 20f && (!introLoaded || !UnityEngine.Object.FindObjectOfType<IntroCutsceneController>()))
-                {
-                    yield return null;
-                    if (!IntroScene(out introLoaded)) break;
-                }
-                yield return new WaitForSecondsRealtime(1.5f);
-            }
-            try { IntroCutsceneController.shouldSkip = true; } catch (Exception e) { Plugin.Log.LogWarning("[animtest] intro skip: " + e.Message); }
-        }
-
-        static void SignIn()
-        {
-            try
-            {
-                var save = PlatformSystems.saveSystem;
-                var profile = save.userProfile ?? save.loadedUserProfiles.Values.Where(q => q != null && !q.isClaimed).OrderByDescending(q => q.totalLoginSeconds).FirstOrDefault();
-                if (profile == null) return;
-                LocalUserManager.SetLocalUsers(new[] { new LocalUserManager.LocalUserInitializationInfo { profile = profile } });
-                var menu = RoR2.UI.MainMenu.MainMenuController.instance;
-                if (menu) menu.desiredMenuScreen = menu.titleMenuScreen;
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("[animtest] sign-in: " + e.Message); }
-        }
-
-        static void Quit(string why) { Log("done: " + why); Plugin.Instance.StartCoroutine(QuitSoon()); }
-        static IEnumerator QuitSoon() { yield return new WaitForSecondsRealtime(1.5f); Application.Quit(); }
-
-        static IEnumerator Run()
-        {
-            float wait = -1f, tStart = Time.realtimeSinceStartup;
-            while (!RoR2Application.loadFinished || !RoR2.UI.MainMenu.MainMenuController.instance || LocalUserManager.GetFirstLocalUser() == null || RoR2.Console.instance == null)
-            {
-                if (Time.realtimeSinceStartup - tStart > 240f) { Quit("the main menu never came up"); yield break; }
-                if (RoR2Application.loadFinished && RoR2.UI.MainMenu.MainMenuController.instance && LocalUserManager.GetFirstLocalUser() == null)
-                {
-                    if (wait < 0f) wait = Time.realtimeSinceStartup;
-                    else if (Time.realtimeSinceStartup - wait > 6f) { SignIn(); wait = Time.realtimeSinceStartup; }
-                }
-                yield return new WaitForSecondsRealtime(0.5f);
-            }
-            yield return new WaitForSecondsRealtime(4f);
-            if (!Dow2Terminator.Survivor) { Quit("no Terminator survivor: " + Dow2Terminator.Error); yield break; }
-            var user = LocalUserManager.GetFirstLocalUser();
-            RoR2.ConVar.BaseConVar podVar = null; string podWas = null;
-            try
-            {
-                podVar = typeof(Stage).GetField("stage1PodConVar", BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null) as RoR2.ConVar.BaseConVar;
-                podWas = podVar?.GetString(); podVar?.SetString("0");   // no survivor pod: he stands on the stage at once
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("[animtest] pod convar: " + e.Message); }
-            RoR2.Console.instance.SubmitCmd((NetworkUser)null, "transition_command \"gamemode ClassicRun; host 0;\"");
-            float t0 = Time.realtimeSinceStartup;
-            while (!PreGameController.instance || user.currentNetworkUser == null)
-            {
-                if (Time.realtimeSinceStartup - t0 > 60f) { Quit("no character select"); yield break; }
-                yield return new WaitForSecondsRealtime(0.5f);
-            }
-            yield return new WaitForSecondsRealtime(2f);
-            user.currentNetworkUser.SetSurvivorPreferenceClient(Dow2Terminator.Survivor);
-            yield return new WaitForSecondsRealtime(3f);
-            Shot("00-lobby");
-            yield return new WaitForSecondsRealtime(0.5f);
-            PreGameController.instance.StartLaunch();
-            t0 = Time.realtimeSinceStartup;
-            while (true)
-            {
-                body = user.cachedBody;
-                if (body && RoR2.Run.instance && body.characterMotor && body.characterMotor.isGrounded) break;
-                if (Time.realtimeSinceStartup - t0 > 120f) { Quit("no grounded body"); yield break; }
-                yield return new WaitForSecondsRealtime(0.5f);
-            }
-            try { if (podWas != null) podVar.SetString(podWas); } catch { }
-            Log($"body {body.name} is Terminator: {Dow2Terminator.Is(body)}, moveSpeed {body.moveSpeed:0.00}, scale model {body.modelLocator.modelTransform.lossyScale}");
-            body.bodyFlags |= CharacterBody.BodyFlags.IgnoreFallDamage;
-            if (body.healthComponent) body.healthComponent.godMode = true;
-            foreach (var cd in UnityEngine.Object.FindObjectsOfType<CombatDirector>()) cd.enabled = false;
-            // the test drives the inputs: after the player's controller writes them (it stays enabled: the run counts living players by it)
-            try
-            {
-                var h = new HarmonyLib.Harmony(Plugin.Guid + ".animtest");
-                var pcmc = typeof(PlayerCharacterMasterController);
-                var post = new HarmonyLib.HarmonyMethod(typeof(Dow2AnimTest).GetMethod(nameof(MovePostfix), BindingFlags.Static | BindingFlags.NonPublic));
-                foreach (var m in new[] { "Update", "FixedUpdate" }) { var mi = HarmonyLib.AccessTools.Method(pcmc, m); if (mi != null) h.Patch(mi, postfix: post); }
-                var poll = HarmonyLib.AccessTools.Method(pcmc, "PollButtonInput");
-                h.Patch(poll, prefix: new HarmonyLib.HarmonyMethod(typeof(Dow2AnimTest).GetMethod(nameof(PollPrefix), BindingFlags.Static | BindingFlags.NonPublic)),
-                    postfix: new HarmonyLib.HarmonyMethod(typeof(Dow2AnimTest).GetMethod(nameof(PollPostfix), BindingFlags.Static | BindingFlags.NonPublic)));
-                driving = true;
-            }
-            catch (Exception e) { Quit("input patch failed: " + e.Message); yield break; }
-            Plugin.Instance.StartCoroutine(Watch());
-            camTarget = body;
-            Camera.onPreCull += SideCam; Camera.onPostRender += CamRestore;
-            yield return new WaitForSeconds(2.5f);   // past the spawn effect
-
-            var rig = Dow2Terminator.RigOf(body);
-            if (!rig) { Quit("no rig on the body"); yield break; }
-            Vector3 fwd = Flat(body.characterDirection ? body.characterDirection.forward : body.transform.forward);
-            Vector3 right = Vector3.Cross(Vector3.up, fwd);
-            // open ground ahead: turn toward the longest clear line
-            float best = -1f; Vector3 bestDir = fwd;
-            for (int i = 0; i < 16; i++)
-            {
-                var d = Quaternion.AngleAxis(i * 22.5f, Vector3.up) * fwd;
-                float len = Physics.Raycast(body.corePosition, d, out var h, 40f, LayerIndex.world.mask) ? h.distance : 40f;
-                if (len > best) { best = len; bestDir = d; }
-            }
-            fwd = bestDir; right = Vector3.Cross(Vector3.up, fwd);
-            aimDir = fwd;
-
-            yield return Phase("idle", 2.5f, Vector3.zero, fwd, shots: new[] { 1.5f });
-            yield return Phase("walk-forward", 4f, fwd, fwd, shots: new[] { 2.0f, 2.2f, 2.4f });
-            yield return Phase("turn", 3f, null, null, turn: true, shots: new[] { 1.5f });
-            fwd = Flat(body.characterDirection.forward); right = Vector3.Cross(Vector3.up, fwd);
-            yield return Phase("walk-back-firing", 3f, -fwd, fwd, front: true, fire: true, shots: new[] { 1.8f, 2.0f });
-            yield return Phase("strafe-left-firing", 2.5f, -right, fwd, front: true, fire: true, shots: new[] { 1.6f });
-            yield return Phase("strafe-right-firing", 2.5f, right, fwd, front: true, fire: true, shots: new[] { 1.6f });
-            yield return Phase("sprint-try", 3f, fwd, fwd, sprintOn: true, shots: new[] { 2f });
-            yield return Phase("fire-standing", 2.5f, Vector3.zero, fwd, fire: true, shots: new[] { 0.5f, 1.2f });
-            yield return Phase("fire-walking", 2.5f, fwd, fwd, fire: true, shots: new[] { 1.0f, 1.3f });
-            yield return Phase("fist-combo", 6f, Vector3.zero, fwd, fist: true, shots: new[] { 0.45f, 2.3f, 4.3f });
-            yield return Phase("idle-2", 1.5f, Vector3.zero, fwd);
-            yield return Phase("teleport", 2.5f, Vector3.zero, (fwd * 3f - Vector3.up).normalized, tele: true, shots: new[] { 0.25f, 1.0f });
-            yield return Phase("assault-cannon", 4f, fwd * 0.6f, fwd, cannon: true, shots: new[] { 1.2f, 2.2f });
-            yield return Phase("idle-3", 1.5f, Vector3.zero, fwd);
-            // an ally Terminator teleports in, by the Vox Relay's own way
-            phase = "ally"; moveDir = Vector3.zero;
-            var sergeant = AllyRegistry.Get("TERMINATOR_SERGEANT");
-            bool sent = sergeant != null && Dow2Squad.Teleport(body, sergeant, body.footPosition + fwd * 7f);
-            yield return null; yield return null; yield return null;
-            CharacterBody ally = Shop.Alive(body.master, sergeant).FirstOrDefault();
-            Log($"ally sent: {sent}, ally body {(ally ? ally.name : "none")}");
-            if (ally)
-            {
-                camTarget = ally; camDist = 10f;
-                // filmed from the leader's side, a little off his line
-                { var toLeader = Flat(body.footPosition - ally.footPosition); camFrom = (toLeader + Vector3.Cross(Vector3.up, toLeader) * 0.9f).normalized; }
-                for (float t = 0f; t < 4f; t += 0.1f)
-                {
-                    var an = Animator(ally);
-                    Log($"ally t{t:0.0} {(an != null ? an.Call("DebugState") : "no animator")}");
-                    if (Mathf.Abs(t - 0.3f) < 0.05f || Mathf.Abs(t - 0.8f) < 0.05f || Mathf.Abs(t - 2.5f) < 0.05f) Shot($"ally-landing-{t:0.0}");
-                    yield return new WaitForSeconds(0.1f);
-                }
-                camTarget = body; camDist = 7.5f;
-            }
-            // death
-            phase = "death";
-            if (body.healthComponent) { body.healthComponent.godMode = false; body.healthComponent.Suicide(); }
-            for (float t = 0f; t < 2.5f; t += 0.1f) { if (Mathf.Abs(t - 0.6f) < 0.05f || Mathf.Abs(t - 2.2f) < 0.05f) Shot($"death-{t:0.0}"); yield return new WaitForSeconds(0.1f); }
-            Camera.onPreCull -= SideCam; Camera.onPostRender -= CamRestore;
-            foreach (var kv in feet) Log("feet " + kv.Key + ": " + Slip(kv.Value));
-            Quit("sequence complete");
-        }
-
-        sealed class Anim { public Component C; public object Call(string m) => C ? C.GetType().GetMethod(m)?.Invoke(C, null) : null; }
-        static Anim Animator(CharacterBody b)
-        {
-            var rig = Dow2Terminator.RigOf(b);
-            var t = typeof(Dow2Terminator).Assembly.GetType("TitusDropsIn.Dow2Animator");
-            var c = rig && t != null ? rig.GetComponent(t) : null;
-            return c ? new Anim { C = c } : null;
-        }
-
-        static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
-
-        static bool frontCam;
-        static IEnumerator Phase(string name, float secs, Vector3? move, Vector3? aim, bool front = false, bool fire = false, bool fist = false, bool tele = false, bool cannon = false, bool sprintOn = false, bool turn = false, float[] shots = null)
-        {
-            phase = name; Log($"--- {name}"); frontCam = front;
-            hold1 = fire; hold2 = fist; hold4 = cannon; sprint = sprintOn;
-            if (tele) tap3 = true;
-            var sh = new List<float>(shots ?? new float[0]);
-            Vector3 f0 = Flat(body.characterDirection.forward);
-            for (float t = 0f; t < secs; t += Time.deltaTime)
-            {
-                if (turn) { var d = Quaternion.AngleAxis(t / secs * 270f, Vector3.up) * f0; moveDir = d; aimDir = d; }
-                else { if (move.HasValue) moveDir = move.Value; if (aim.HasValue) aimDir = aim.Value; }
-                // strafes and the back-pedal are filmed from in front (the legs' turn shows); the rest from the side of the facing
-                Vector3 face = Flat(body.characterDirection ? body.characterDirection.forward : aimDir);
-                camFrom = frontCam ? face : Vector3.Cross(Vector3.up, face);
-                for (int i = sh.Count - 1; i >= 0; i--) if (t >= sh[i]) { Shot($"{name}-{sh[i]:0.0}"); sh.RemoveAt(i); }
-                yield return null;
-            }
-            hold1 = hold2 = hold4 = sprint = false; moveDir = Vector3.zero;
-        }
-
-        static bool driving; static readonly (bool down, bool claimed)[] cap = new (bool, bool)[5]; static float tapUntil;
-        static bool Mine(PlayerCharacterMasterController pc) => driving && body && pc && pc.master && pc.master.GetBody() == body && body.inputBank;
-        // the buttons are structs: reached by reference so the writes land in the input bank
-        static ref InputBankTest.ButtonState Btn(InputBankTest ib, int i)
-        {
-            switch (i) { case 0: return ref ib.skill1; case 1: return ref ib.skill2; case 2: return ref ib.skill3; case 3: return ref ib.skill4; default: return ref ib.sprint; }
-        }
-        static void MovePostfix(PlayerCharacterMasterController __instance)
-        {
-            if (!Mine(__instance)) return;
-            var ib = body.inputBank;
-            ib.moveVector = moveDir; ib.aimDirection = aimDir.sqrMagnitude > 0.01f ? aimDir.normalized : body.transform.forward;
-        }
-        static void PollPrefix(PlayerCharacterMasterController __instance)
-        {
-            if (!Mine(__instance)) return;
-            for (int i = 0; i < cap.Length; i++) { ref var s = ref Btn(body.inputBank, i); cap[i] = (s.down, s.hasPressBeenClaimed); }
-        }
-        /// <summary>The button poll pushed the real (released) keys: rebuilt as a push of the test's state from the tick before.</summary>
-        static void PollPostfix(PlayerCharacterMasterController __instance)
-        {
-            if (!Mine(__instance)) return;
-            var ib = body.inputBank;
-            if (tap3) { tapUntil = Time.time + 0.2f; tap3 = false; }
-            bool[] want = { hold1, hold2, Time.time < tapUntil, hold4, sprint };
-            for (int i = 0; i < cap.Length; i++)
-            {
-                ref var s = ref Btn(ib, i);
-                s.wasDown = cap[i].down; s.down = want[i]; s.hasPressBeenClaimed = want[i] && cap[i].down && cap[i].claimed;
-            }
-            ib.jump.down = false;
-            MovePostfix(__instance);
-        }
-
-        /// <summary>Every frame: the planted foot's slip; ten times a second: the animator's state.</summary>
-        static IEnumerator Watch()
-        {
-            float next = 0f; Vector3 pl = Vector3.zero, pr = Vector3.zero; bool have = false;
-            while (body)
-            {
-                var rig = Dow2Terminator.RigOf(body);
-                if (rig && rig.Bones.TryGetValue("bip01 l foot", out var lf) && rig.Bones.TryGetValue("bip01 r foot", out var rf) && rig.Bones.TryGetValue("bip01 pelvis", out var pel))
-                {
-                    Vector3 l = lf.position, r = rf.position; float dt = Time.deltaTime;
-                    float ground = body.footPosition.y;
-                    if (have && dt > 0f)
-                    {
-                        var low = l.y < r.y ? l : r; var lowP = l.y < r.y ? pl : pr;
-                        var d = low - lowP; d.y = 0f;
-                        if (!feet.TryGetValue(phase, out var list)) feet[phase] = list = new List<(float, float)>();
-                        list.Add((low.y - ground, d.magnitude / dt));
-                    }
-                    pl = l; pr = r; have = true;
-                    if (Time.time >= next)
-                    {
-                        next = Time.time + 0.1f;
-                        var an = Animator(body);
-                        var v = body.characterMotor ? body.characterMotor.velocity : Vector3.zero; v.y = 0f;
-                        rig.Bones.TryGetValue("bip01 head", out var head);
-                        float Yaw(Vector3 d) => d.sqrMagnitude < 1e-4f ? 0f : Vector3.SignedAngle(Vector3.forward, Flat(d), Vector3.up);
-                        var ibk = body.inputBank; var cdir = body.characterDirection;
-                        string dirs = $"aimIn {Yaw(aimDir):0} aimBank {(ibk ? Yaw(ibk.aimDirection) : 0f):0} moveBank {(ibk ? Yaw(ibk.moveVector) : 0f):0} cdirMove {(cdir ? Yaw(cdir.moveVector) : 0f):0} rigFwd {Yaw(rig.transform.forward):0} vel {Yaw(v):0}";
-                        Log($"{phase} t{Time.time:0.00} {dirs} v {v.magnitude:0.00} grounded {(body.characterMotor && body.characterMotor.isGrounded ? 1 : 0)} pelvis {pel.position.y - ground:0.00} head {(head ? head.position.y - ground : 0f):0.00} feet {l.y - ground:0.00}/{r.y - ground:0.00} " +
-                            $"face {Vector3.SignedAngle(Vector3.forward, Flat(body.characterDirection.forward), Vector3.up):0} state {(EntityStateMachine.FindByCustomName(body.gameObject, "Weapon")?.state?.GetType().Name ?? "-")} | {(an != null ? an.Call("DebugState") : "no animator")}");
-                    }
-                }
-                yield return null;
-            }
-        }
-
-        static string Slip(List<(float y, float v)> s)
-        {
-            if (s.Count < 10) return "too few frames";
-            float mn = s.Min(x => x.y);
-            var planted = s.Where(x => x.y < mn + 0.03f).Select(x => x.v).OrderBy(x => x).ToList();
-            if (planted.Count == 0) return "none planted";
-            return $"lowest foot min {mn:0.00} m over the ground, planted frames {planted.Count}/{s.Count}: slip median {planted[planted.Count / 2]:0.00} p90 {planted[(int)(planted.Count * 0.9f)]:0.00} m/s";
-        }
-
-        static void Shot(string name)
-        {
-            try
-            {
-                string dir = System.IO.Path.Combine(Sm2Files.DataDir, "shots", "dow2anim");
-                System.IO.Directory.CreateDirectory(dir);
-                string file = System.IO.Path.Combine(dir, $"{++shotN:00}-{name}.png");
-                ScreenCapture.CaptureScreenshot(file);
-                Log("shot " + file);
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("[animtest] shot: " + e.Message); }
-        }
-
-        static Vector3 camPos0; static Quaternion camRot0; static Camera camMoved;
-        /// <summary>The game's camera is put back after each frame: its rig reads its own transform for the player's aim.</summary>
-        static void CamRestore(Camera c)
-        {
-            if (camMoved && c == camMoved) { c.transform.SetPositionAndRotation(camPos0, camRot0); camMoved = null; }
-        }
-
-        /// <summary>A side view of the subject for the whole test (the game's camera is put back by its own rig every frame).</summary>
-        static void SideCam(Camera c)
-        {
-            try
-            {
-                if (!camSide || !camTarget || !c) return;
-                Camera scene = null;
-                foreach (var r in CameraRigController.readOnlyInstancesList) if (r && r.sceneCam) { scene = r.sceneCam; break; }
-                if (c != scene) return;
-                Vector3 subj = camTarget.footPosition + Vector3.up * 1.3f;
-                Vector3 side = camFrom.sqrMagnitude > 0.01f ? camFrom.normalized : Vector3.right;
-                Vector3 pos = subj + side * camDist + Vector3.up * 0.6f;
-                if (Physics.Linecast(subj, pos, out var hit, LayerIndex.world.mask)) pos = subj + (pos - subj).normalized * Mathf.Max(2f, hit.distance - 0.3f);
-                camPos0 = c.transform.position; camRot0 = c.transform.rotation; camMoved = c;
-                c.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(subj - pos));
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("[animtest] cam: " + e.Message); camSide = false; }
         }
     }
 
@@ -844,6 +508,10 @@ namespace TitusDropsIn.Dow2States
         static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
         public static GameObject Get(string key)
         {
+            // the mod's own (effects sheet), or a round of the projectiles sheet ("ALLY:missile")
+            if (key.StartsWith("ALLY:")) return Projectiles.Of("ALLY", key.Substring(5))?.Shot;
+            var own = WarFx.Get(key); if (own) return own;
+            if (key.IndexOf('/') < 0) return null;
             if (cache.TryGetValue(key, out var g)) return g;
             try { g = Addressables.LoadAssetAsync<GameObject>(key).WaitForCompletion(); } catch (Exception e) { Plugin.Log.LogWarning("effect " + key + ": " + e.Message); }
             cache[key] = g;
@@ -887,7 +555,7 @@ namespace TitusDropsIn.Dow2States
         void Shoot()
         {
             Fx.Sfx("HEAVY_BOLTER_SHOT", characterBody);
-            EffectManager.SimpleMuzzleFlash(EntityStates.Commando.CommandoWeapon.FireBarrage.effectPrefab, gameObject, MuzzleName, false);
+            WarFx.Muzzle("BOLT_MUZZLE", gameObject, MuzzleName, 1.15f);
             Dow2Anim.Kick(characterBody, 1f);
             AddRecoil(-0.4f, -0.8f, -0.3f, 0.3f);
             if (!isAuthority) return;
@@ -899,8 +567,8 @@ namespace TitusDropsIn.Dow2States
                 damage = Coefficient * damageStat, procCoefficient = 0.7f, force = 350f,
                 falloffModel = BulletAttack.FalloffModel.None, maxDistance = 150f, radius = 0.35f, smartCollision = true,
                 isCrit = RollCrit(), damageColorIndex = DamageColorIndex.Default,
-                tracerEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.tracerEffectPrefab,
-                hitEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.hitEffectPrefab,
+                tracerEffectPrefab = WarFx.Get("HEAVY_TRACER"),
+                hitEffectPrefab = WarFx.Get("BOLT_HIT"),
                 muzzleName = MuzzleName,
             }.Fire();
             characterBody.AddSpreadBloom(0.35f);
@@ -947,13 +615,12 @@ namespace TitusDropsIn.Dow2States
             Vector3 core = characterBody ? characterBody.corePosition : transform.position;
             if (last)
             {
-                var fx = Fx.Get("RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab");
-                if (fx) EffectManager.SpawnEffect(fx, new EffectData { origin = core + fwd * 2f, scale = 5f }, false);
+                WarFx.Spawn("POWER_BLAST", core + fwd * 2f, 4f);
             }
             var hook = Fx.Hook(characterBody);
             if (hook) hook.FistTime = Time.time;
             if (!NetworkServer.active) return;
-            States.Melee.Hit(characterBody, core, fwd, 4.2f, 70f, (last ? 9f : 4.5f) * damageStat, 1f, RollCrit(), DamageType.Stun1s, last ? 3200f : 2200f);
+            States.Melee.Hit(characterBody, core, fwd, 4.2f, 70f, (last ? 9f : 4.5f) * damageStat, 1f, RollCrit(), DamageType.Stun1s, last ? 3200f : 2200f, "power");
             if (last)
                 new BlastAttack
                 {
@@ -980,8 +647,8 @@ namespace TitusDropsIn.Dow2States
             float crouch = Dow2Anim.HitTime("ability", 1f, -1f);
             Dow2Anim.Play(characterBody, "ability", crouch > 0f ? Mathf.Clamp(crouch / VanishAt, 1f, 2.5f) : 1f, false);
             if (isAuthority) dest = Destination();
-            var fx = Fx.Get("RoR2/Base/Common/VFX/TeleportOutBoom.prefab");
-            if (fx && isAuthority) EffectManager.SpawnEffect(fx, new EffectData { origin = characterBody.corePosition, scale = 1.6f }, true);
+            if (isAuthority) WarFx.Spawn("TELEPORT", characterBody.corePosition, 1f, default(Vector3), true);
+            Fx.Sfx("D_TELEPORT", characterBody);
         }
 
         Vector3 Destination()
@@ -1008,10 +675,8 @@ namespace TitusDropsIn.Dow2States
                 if (isAuthority)
                 {
                     if ((dest - characterBody.footPosition).sqrMagnitude > 1f) TeleportHelper.TeleportBody(characterBody, dest, false);
-                    var fx = Fx.Get("RoR2/Base/Common/VFX/TeleportOutBoom.prefab");
-                    if (fx) EffectManager.SpawnEffect(fx, new EffectData { origin = dest + Vector3.up, scale = 2.5f }, true);
-                    var slam = Fx.Get("RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab");
-                    if (slam) EffectManager.SpawnEffect(slam, new EffectData { origin = dest, scale = Radius }, true);
+                    WarFx.Spawn("TELEPORT", dest + Vector3.up, 1.3f, default(Vector3), true);
+                    WarFx.Spawn("GROUND_SLAM", dest, Radius, default(Vector3), true);
                     new BlastAttack
                     {
                         attacker = gameObject, inflictor = gameObject, teamIndex = GetTeam(), position = dest, radius = Radius,
@@ -1081,7 +746,7 @@ namespace TitusDropsIn.Dow2States
         void Shoot()
         {
             if (fired % 2 == 0) Fx.Sfx("HEAVY_BOLTER_SHOT", characterBody);
-            EffectManager.SimpleMuzzleFlash(EntityStates.Commando.CommandoWeapon.FireBarrage.effectPrefab, gameObject, MuzzleName, false);
+            WarFx.Muzzle("BOLT_MUZZLE", gameObject, MuzzleName, 1.15f);
             Dow2Anim.Kick(characterBody, 0.35f);     // rapid small kicks build into a sustained judder
             AddRecoil(-0.25f, -0.5f, -0.3f, 0.3f);
             if (!isAuthority) return;
@@ -1092,8 +757,8 @@ namespace TitusDropsIn.Dow2States
                 minSpread = 0f, maxSpread = 2.5f, damage = Coefficient * damageStat, procCoefficient = 0.5f, force = 250f,
                 falloffModel = BulletAttack.FalloffModel.None, maxDistance = 120f, radius = 0.4f, smartCollision = true,
                 isCrit = RollCrit(), damageColorIndex = DamageColorIndex.Default,
-                tracerEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.tracerEffectPrefab,
-                hitEffectPrefab = EntityStates.Commando.CommandoWeapon.FireBarrage.hitEffectPrefab,
+                tracerEffectPrefab = WarFx.Get("HEAVY_TRACER"),
+                hitEffectPrefab = WarFx.Get("BOLT_HIT"),
                 muzzleName = MuzzleName,
             }.Fire();
         }

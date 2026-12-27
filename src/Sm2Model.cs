@@ -44,7 +44,7 @@ namespace TitusDropsIn
         /// <param name="groupOf">when set, names a group for an object (null: ask its parent); meshes are then made per group and
         /// texture, named "mesh_&lt;texture&gt;@&lt;group&gt;", so one group can be shown or hidden alone (Titus's armour slots).</param>
         public static GameObject Build(string tplName, string include, string exclude, int textureMax, Stats stats, out Dictionary<string, Transform> nodes, bool character = true,
-            HashSet<string> roots = null, Func<string, Material> materialFor = null, HashSet<string> keepNodes = null, bool tangents = false, int lod = 0,
+            HashSet<string> roots = null, Func<string, Material> materialFor = null, HashSet<string> keepNodes = null, bool tangents = true, int lod = 0,
             Func<string, string> groupOf = null)
         {
             var t = Tpl.Load(tplName);
@@ -95,7 +95,7 @@ namespace TitusDropsIn
             var matCache = new Dictionary<string, Material>();
             Material Mat(string tex)
             {
-                if (materialFor == null) return GetMaterial(tex, textureMax, stats);
+                if (materialFor == null) return GetMaterial(tex, textureMax, stats, -1);
                 if (!matCache.TryGetValue(tex, out var m)) matCache[tex] = m = materialFor(tex);
                 return m;
             }
@@ -314,17 +314,38 @@ namespace TitusDropsIn
         {
             var m = new Material(Template) { name = "SM2_" + name };
             m.mainTexture = tex;
-            m.color = Color.white;
+            Finish(m, name);
+            return m;
+        }
+
+        /// <summary>The game's body shader set for a painted texture. Space Marine 2's armour colours are painted for a brighter, physically lit
+        /// world: under this game's light the Ultramarines' blue and the Dreadnoughts went nearly black, so its power armour and machines are
+        /// lifted, with a harder shine on the plate. (Dawn of War II's textures are painted bright already, and creatures keep their own.)</summary>
+        static void Finish(Material m, string name)
+        {
+            bool plate = plated.IsMatch(name ?? "");
+            float lift = plate ? 1.32f : (name ?? "").StartsWith("ch_", StringComparison.OrdinalIgnoreCase) ? 1.12f : 1f;
+            // (a little warmer than it is bright: under this game's blue stage light the plain lift left Ultramarines a pure electric blue)
+            m.color = plate ? new Color(lift * 1.1f, lift * 1.05f, lift * 0.8f, 1f) : new Color(lift, lift, lift, 1f);
+            bool walker = (name ?? "").IndexOf("dreadnought", StringComparison.OrdinalIgnoreCase) >= 0;
+            // (a drop pod and a Thunderhawk wear that same paint, and are bright enough already)
+            if ((name ?? "").StartsWith("vhl_", StringComparison.OrdinalIgnoreCase)) 
+            {
+                // (a Dreadnought's blue is a little greener than a Space Marine's, a pod's and a Thunderhawk's too: each is brought to Titus's)
+                plate = true; m.color = walker ? new Color(1.4f, 1.26f, 1.07f, 1f) : new Color(1.34f, 1.24f, 0.98f, 1f);
+            }
             foreach (var p in cleared)
                 if (m.HasProperty(p)) m.SetTexture(p, null);
             if (m.HasProperty("_EmPower")) m.SetFloat("_EmPower", 0f);
             if (m.HasProperty("_EmColor")) m.SetColor("_EmColor", Color.black);
             if (m.HasProperty("_NormalStrength")) m.SetFloat("_NormalStrength", 0f);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.35f);
-            if (m.HasProperty("_SpecularStrength")) m.SetFloat("_SpecularStrength", 0.25f);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", plate ? 0.5f : 0.35f);
+            if (m.HasProperty("_SpecularStrength")) m.SetFloat("_SpecularStrength", plate ? 0.42f : 0.25f);
             if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
-            return m;
+            // (a Dreadnought is all rivets and edges: with a full share it was one neon outline on a dark stage)
+            EdgeLight.On(m, walker ? 0.5f : plate ? 1f : 0.4f);
         }
+        static readonly System.Text.RegularExpressions.Regex plated = new System.Text.RegularExpressions.Regex("(titus|cato|gadriel|victrix_guard|calgar|dreadnought|powerfist|ch_(soldier|raider|berserk|sniper|support|tank|engineer))_(?!head|hair|eye|cloak|tabard|cloth|undersuit|body_(head|legs|torso))", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>
         /// A material with Space Marine 2's own detail: its normal map (two-channel, read as stored: rows and uvs are both
@@ -335,15 +356,7 @@ namespace TitusDropsIn
         {
             string key = tex + "|" + textureMax + "|detail" + normalMax;
             if (materials.TryGetValue(key, out var m)) { stats.Shared++; return m; }
-            m = new Material(GetMaterial(tex, textureMax, stats)) { name = "SM2_" + tex };
-            if (normalMax > 0 && m.HasProperty("_NormalTex"))
-                try
-                {
-                    m.SetTexture("_NormalTex", Pct.Load(tex + "_nm", normalMax, true));
-                    if (m.HasProperty("_NormalStrength")) m.SetFloat("_NormalStrength", 1f);
-                    stats.Normals++;
-                }
-                catch (Exception e) { stats.Missing.Add(tex + "_nm: " + e.Message); }
+            m = new Material(GetMaterial(tex, textureMax, stats, normalMax)) { name = "SM2_" + tex };
             if (Pct.Exists(tex + "_em") && Pct.Format(tex + "_em") >= 51 && m.HasProperty("_EmTex"))
                 try
                 {
@@ -356,7 +369,25 @@ namespace TitusDropsIn
             return m;
         }
 
-        public static Material DefaultMaterial(string tex, int textureMax, Stats stats) => GetMaterial(tex, textureMax, stats);
+        public static Material DefaultMaterial(string tex, int textureMax, Stats stats) => GetMaterial(tex, textureMax, stats, -1);
+
+        /// <summary>
+        /// Space Marine 2's relief for a material made from one of its textures: seams, rivets, scratches and cloth weave, two-channel, read as
+        /// stored. size -1: full for Titus and what he carries (always before the camera), half for everything else.
+        /// </summary>
+        public static void Relief(Material m, string tex, int textureMax, int size, Stats stats)
+        {
+            if (size == 0 || !m.HasProperty("_NormalTex") || !Pct.Exists(tex + "_nm")) return;
+            if (size < 0) size = near.IsMatch(tex) ? textureMax : Math.Min(512, textureMax);
+            try
+            {
+                m.SetTexture("_NormalTex", Pct.Load(tex + "_nm", size, true));
+                if (m.HasProperty("_NormalStrength")) m.SetFloat("_NormalStrength", 1f);
+                if (stats != null) stats.Normals++;
+            }
+            catch (Exception e) { stats?.Missing.Add(tex + "_nm: " + e.Message); }
+        }
+        static readonly System.Text.RegularExpressions.Regex near = new System.Text.RegularExpressions.Regex("^(ch_titus|ch_soldier|ch_support_common|ch_tank_common|wpn_)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         /// <summary>SM2's flat stand-in textures: cloth-simulation meshes (sc_grey_*) and effect shells its own shaders colour (white_simple_*).
         /// Drawn as they are, they lay white over the Lord of Change's feathers and hid the power sword.</summary>
@@ -410,9 +441,10 @@ namespace TitusDropsIn
             return res;
         }
 
-        static Material GetMaterial(string tex, int textureMax, Stats stats)
+        static Material GetMaterial(string tex, int textureMax, Stats stats, int normalMax)
         {
-            if (materials.TryGetValue(tex + "|" + textureMax, out var m)) return m;
+            string key = tex + "|" + textureMax + "|" + normalMax;
+            if (materials.TryGetValue(key, out var m)) return m;
             m = new Material(Template) { name = "SM2_" + tex };
             try
             {
@@ -420,16 +452,9 @@ namespace TitusDropsIn
                 stats.Textures++;
             }
             catch (Exception e) { stats.Missing.Add(tex + ": " + e.Message); }
-            m.color = Color.white;
-            foreach (var p in cleared)
-                if (m.HasProperty(p)) m.SetTexture(p, null);
-            if (m.HasProperty("_EmPower")) m.SetFloat("_EmPower", 0f);
-            if (m.HasProperty("_EmColor")) m.SetColor("_EmColor", Color.black);
-            if (m.HasProperty("_NormalStrength")) m.SetFloat("_NormalStrength", 0f);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.35f);
-            if (m.HasProperty("_SpecularStrength")) m.SetFloat("_SpecularStrength", 0.25f);
-            if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
-            materials[tex + "|" + textureMax] = m;
+            Finish(m, tex);
+            Relief(m, tex, textureMax, normalMax, stats);
+            materials[key] = m;
             return m;
         }
     }

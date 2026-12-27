@@ -140,7 +140,7 @@
    "clip": "tacticus_attack_melee_knife_heavy_attack_1_intercessor",
    "victimClip": "none",
    "speed": 1.6,
-   "strike": 2.43,
+   "strike": 1.77,
    "end": 2.87,
    "fadeIn": 0.12,
    "fadeOut": 0.3

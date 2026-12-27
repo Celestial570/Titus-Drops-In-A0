@@ -4,4 +4,3 @@ __pycache__/
 *.log
 *.bak
 research/pak_index.json
-media/**/*.mp4

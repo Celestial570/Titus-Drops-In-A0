@@ -16,6 +16,7 @@
     "duration",
     "projectile",
     "effect",
+    "sound",
     "icon"
   ],
   "rows": [
@@ -33,8 +34,9 @@
       "interval": 0.55,
       "radius": 0,
       "duration": 0,
-      "projectile": "RoR2/Base/Mage/MageLightningboltBasic.prefab",
+      "projectile": "ALLY:plasma",
       "effect": "none",
+      "sound": "D_PLASMA",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp1_plasma_pistol_common.dds"
     },
     {
@@ -53,6 +55,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "D_BOLTER",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp1_bolter_common.dds"
     },
     {
@@ -71,6 +74,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "POWER_SWORD_SLASH_1",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp2_power_axe_common.dds"
     },
     {
@@ -89,6 +93,7 @@
       "duration": 30,
       "projectile": "BOLTER",
       "effect": "none",
+      "sound": "none",
       "icon": "none"
     },
     {
@@ -107,6 +112,7 @@
       "duration": 30,
       "projectile": "LASCANNON",
       "effect": "none",
+      "sound": "none",
       "icon": "none"
     },
     {
@@ -124,7 +130,8 @@
       "radius": 30,
       "duration": 2.5,
       "projectile": "none",
-      "effect": "RoR2/Base/Medkit/MedkitHealEffect.prefab",
+      "effect": "REPAIR",
+      "sound": "none",
       "icon": "none"
     },
     {
@@ -143,6 +150,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "HEAVY_BOLTER_SHOT",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp1_heavy_bolter_common.dds"
     },
     {
@@ -159,8 +167,9 @@
       "interval": 1.4,
       "radius": 0,
       "duration": 0,
-      "projectile": "RoR2/Base/Mage/MageLightningBombProjectile.prefab",
+      "projectile": "ALLY:plasma_cannon",
       "effect": "none",
+      "sound": "D_PLASMA_CANNON",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp1_plasma_cannon_common.dds"
     },
     {
@@ -177,8 +186,9 @@
       "interval": 0.6,
       "radius": 0,
       "duration": 0,
-      "projectile": "MISSILE",
+      "projectile": "ALLY:missile",
       "effect": "none",
+      "sound": "D_MISSILE",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp1_missile_launcher_common.dds"
     },
     {
@@ -195,8 +205,9 @@
       "interval": 1.6,
       "radius": 0,
       "duration": 0,
-      "projectile": "RoR2/Base/Golem/TracerGolem.prefab",
+      "projectile": "LAS_BEAM",
       "effect": "none",
+      "sound": "D_LASCANNON",
       "icon": "none"
     },
     {
@@ -215,6 +226,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "FIST_PUNCH_2",
       "icon": "none"
     },
     {
@@ -233,6 +245,7 @@
       "duration": 6,
       "projectile": "none",
       "effect": "none",
+      "sound": "none",
       "icon": "none"
     },
     {
@@ -249,8 +262,9 @@
       "interval": 0.5,
       "radius": 0,
       "duration": 0,
-      "projectile": "RoR2/Base/Commando/CommandoGrenadeProjectile.prefab",
+      "projectile": "ALLY:krak",
       "effect": "none",
+      "sound": "MX_SWING_MEDIUM",
       "icon": "none"
     },
     {
@@ -269,6 +283,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "D_BOLTER",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp1_bolt_pistol_common.dds"
     },
     {
@@ -287,6 +302,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "D_BOLTER",
       "icon": "none"
     },
     {
@@ -305,6 +321,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "POWER_SWORD_SLASH_2",
       "icon": "none"
     },
     {
@@ -323,6 +340,7 @@
       "duration": 0,
       "projectile": "STUN",
       "effect": "none",
+      "sound": "HAMMER_SWING_1",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp2_thunder_hammer_and_storm_shield_common.dds"
     },
     {
@@ -341,6 +359,7 @@
       "duration": 0,
       "projectile": "STUN",
       "effect": "none",
+      "sound": "FIST_PUNCH_2",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp2_powerfist_common.dds"
     },
     {
@@ -359,6 +378,7 @@
       "duration": 0,
       "projectile": "BLEED",
       "effect": "none",
+      "sound": "POWER_SWORD_SLASH_3",
       "icon": "none"
     },
     {
@@ -376,7 +396,8 @@
       "radius": 7,
       "duration": 0,
       "projectile": "none",
-      "effect": "RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab",
+      "effect": "GROUND_SLAM",
+      "sound": "D_JUMP",
       "icon": "none"
     },
     {
@@ -394,7 +415,8 @@
       "radius": 25,
       "duration": 8,
       "projectile": "none",
-      "effect": "RoR2/Base/Common/VFX/TeleportOutBoom.prefab",
+      "effect": "RALLY",
+      "sound": "none",
       "icon": "none"
     },
     {
@@ -411,8 +433,9 @@
       "interval": 0.9,
       "radius": 0,
       "duration": 0,
-      "projectile": "RoR2/Junk/Mage/TracerMageLightningLaser.prefab",
-      "effect": "RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab",
+      "projectile": "PSY_BEAM",
+      "effect": "PSY_HAND",
+      "sound": "D_SMITE",
       "icon": "none"
     },
     {
@@ -431,6 +454,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "D_BOLTER",
       "icon": "none"
     },
     {
@@ -448,7 +472,8 @@
       "radius": 4.0,
       "duration": 0,
       "projectile": "none",
-      "effect": "RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab",
+      "effect": "POWER_HIT",
+      "sound": "POWER_SWORD_SLASH_4",
       "icon": "none"
     },
     {
@@ -466,7 +491,8 @@
       "radius": 4.0,
       "duration": 0,
       "projectile": "none",
-      "effect": "RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab",
+      "effect": "POWER_HIT",
+      "sound": "POWER_SWORD_SLASH_1",
       "icon": "none"
     },
     {
@@ -485,6 +511,7 @@
       "duration": 4,
       "projectile": "none",
       "effect": "none",
+      "sound": "D_FORCE_BARRIER",
       "icon": "none"
     },
     {
@@ -502,7 +529,8 @@
       "radius": 12,
       "duration": 2,
       "projectile": "none",
-      "effect": "RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab",
+      "effect": "PSY_FIELD",
+      "sound": "D_VORTEX",
       "icon": "none"
     },
     {
@@ -520,7 +548,8 @@
       "radius": 10,
       "duration": 3,
       "projectile": "none",
-      "effect": "RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab",
+      "effect": "PSY_VORTEX",
+      "sound": "D_VORTEX",
       "icon": "none"
     },
     {
@@ -539,6 +568,7 @@
       "duration": 0,
       "projectile": "KNOCKBACK",
       "effect": "none",
+      "sound": "HAMMER_SWING_2",
       "icon": "ui/textures/space_marines/icon_wargear/sm_wp2_twohanded_hammer_epic.dds"
     },
     {
@@ -557,6 +587,7 @@
       "duration": 0,
       "projectile": "none",
       "effect": "none",
+      "sound": "D_BOLTER",
       "icon": "none"
     },
     {
@@ -574,7 +605,8 @@
       "radius": 8,
       "duration": 0,
       "projectile": "none",
-      "effect": "RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab",
+      "effect": "GROUND_SLAM",
+      "sound": "D_JUMP",
       "icon": "none"
     },
     {
@@ -592,7 +624,8 @@
       "radius": 10,
       "duration": 0,
       "projectile": "none",
-      "effect": "RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab",
+      "effect": "GROUND_SLAM",
+      "sound": "D_CLEAVE_EARTH",
       "icon": "none"
     }
   ]

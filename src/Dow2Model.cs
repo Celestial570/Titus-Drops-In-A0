@@ -149,14 +149,6 @@ namespace TitusDropsIn
         public bool Skinned => BoneIndices != null && Weights != null && Skin.Count > 0;
         public int Triangles => Indices.Length / 3;
 
-        /// <summary>The skeleton bone name behind blend slot k (0..3) of vertex v, or null (rigid, or out of range).</summary>
-        public string BoneName(int v, int k)
-        {
-            if (!Skinned) return null;
-            int i = BoneIndices[v * 4 + k];
-            return i < Skin.Count ? Skin[i].Name : null;
-        }
-
         public override string ToString() => $"[{State}:lod{Lod}] {Name} v={VertexCount} stride={Stride} tris={Triangles} mat={Material} skin={Skin.Count}";
     }
 
@@ -183,6 +175,7 @@ namespace TitusDropsIn
         /// <summary>Reads (and caches) a model from the DoW II archives, e.g. "art/race_ork/troops/boy/boy.model".</summary>
         public static Dow2Model Load(string path)
         {
+            using var lap = Lap.Of("DoW2 models");
             lock (cache)
                 if (cache.TryGetValue(path, out var m)) return m;
             var model = Parse(Dow2Files.Read(path), path);
@@ -471,13 +464,6 @@ namespace TitusDropsIn
             return l;
         }
 
-        /// <summary>A marker's model-space transform (its local transform followed by its bone's bind world).</summary>
-        public Dow2Xform MarkerWorld(Dow2Marker mk)
-        {
-            var b = string.IsNullOrEmpty(mk.Bone) ? null : Bone(mk.Bone);
-            return b == null ? mk.Local : mk.Local.Then(b.World);
-        }
-
         // ------------------------------------------------------------------ DoW II -> Unity conversions (pure math)
         // DoW II's data is left-handed like Unity's (Y up, +Z forward, the character's left at -X), with row vectors. This loader
         // nevertheless mirrors X on the way in, as Dow2Havok does for the clips: points (x,y,z) -> (-x,y,z); a transform (R,T)
@@ -554,13 +540,6 @@ namespace TitusDropsIn
         /// <summary>Unity position of a DoW II point or direction (X mirrored).</summary>
         public static float[] UnityVector(float[] a, int i) => new[] { -a[i * 3], a[i * 3 + 1], a[i * 3 + 2] };
 
-        /// <summary>
-        /// Unity UV of stored DoW II uv i: (u, 1 + v_stored). Dow2Dds uploads the DDS rows in file order (top row first),
-        /// which Unity puts at v = 0, so the D3D convention (v from the top) is kept and only the stored 0..-1 range is
-        /// shifted to 0..1. (Were the image flipped to Unity's bottom-up order, the rule would be (u, -v_stored).)
-        /// </summary>
-        public static float[] UnityUv(float[] uv, int i) => new[] { uv[i * 2], 1f + uv[i * 2 + 1] };
-
         /// <summary>Unity triangle list: each triangle (a, b, c) becomes (a, c, b) because X is mirrored.</summary>
         public static int[] UnityTriangles(int[] idx)
         {
@@ -611,9 +590,7 @@ namespace TitusDropsIn
         {
             public Dow2Material Source;
             public Material Unity;
-            public string Diffuse, Normal, Team, Specular;   // resolved archive paths (null when absent)
-            /// <summary>The team-colour mask (_tem: R primary, G secondary, B trim, A badge), loaded on first use (linear).</summary>
-            public Texture2D TeamTexture(int max = 1024) => Team == null ? null : Dow2Dds.Load(Team, max, true);
+            public string Diffuse, Normal, Team, Specular, Emissive;   // resolved archive paths (null when absent)
         }
 
         /// <summary>
@@ -805,6 +782,7 @@ namespace TitusDropsIn
                 Normal = src.ResolveTexture("normalMap"),
                 Team = src.ResolveTexture("teamTex"),
                 Specular = src.ResolveTexture("specularTex"),
+                Emissive = src.ResolveTexture("emissiveTex"),
             };
             if (!opt.Textures)
             {

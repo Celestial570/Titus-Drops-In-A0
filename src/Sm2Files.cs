@@ -22,6 +22,7 @@ namespace TitusDropsIn
         static readonly Dictionary<string, Entry> index = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
         static readonly List<string> pakFiles = new List<string>();
         [ThreadStatic] static Dictionary<int, FileStream> streams;
+        [ThreadStatic] static byte[] packed;
 
         public static string DataDir
         {
@@ -36,22 +37,14 @@ namespace TitusDropsIn
         public static string Locate()
         {
             var candidates = new List<string>();
+            // ("off" in the setting: start as if Space Marine 2 were not installed, to see what a player without it sees)
+            if (string.Equals((Plugin.CfgSm2Dir?.Value ?? "").Trim(), "off", StringComparison.OrdinalIgnoreCase)) return Root = null;
             // 1. The mod's own setting, then an environment variable.
             if (!string.IsNullOrWhiteSpace(Plugin.CfgSm2Dir?.Value)) candidates.Add(Plugin.CfgSm2Dir.Value.Trim().Trim('"'));
             string env = Environment.GetEnvironmentVariable("TITUSDROPSIN_SM2DIR");
             if (!string.IsNullOrEmpty(env)) candidates.Add(env);
             // 2. Steam libraries next to this Risk of Rain 2 install, then every library Steam knows.
-            try
-            {
-                string common = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
-                candidates.Add(Path.Combine(common, "Space Marine 2"));
-                string steamApps = Path.GetDirectoryName(common);
-                foreach (var probe in new[] { Path.Combine(steamApps, "libraryfolders.vdf"), @"C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf" })
-                    if (File.Exists(probe))
-                        foreach (Match m in Regex.Matches(File.ReadAllText(probe), "\"path\"\\s+\"([^\"]+)\""))
-                            candidates.Add(Path.Combine(m.Groups[1].Value.Replace("\\\\", "\\"), "steamapps", "common", "Space Marine 2"));
-            }
-            catch { }
+            candidates.AddRange(SteamFolders.Of("Space Marine 2"));
             foreach (var c in candidates)
             {
                 try
@@ -141,13 +134,22 @@ namespace TitusDropsIn
                         }
                         x += 4 + sz;
                     }
-                    index[name] = new Entry { Pak = pak, LocalHeader = lho, CSize = csize, USize = usize, Method = method };
+                    if (Wanted(name)) index[name] = new Entry { Pak = pak, LocalHeader = lho, CSize = csize, USize = usize, Method = method };
                     p += 46 + nlen + xlen + clen;
                 }
             }
         }
 
-        const int CacheVersion = 1;
+        /// <summary>Half of the game's half a million entries are its levels, scripts, shaders and tools' files: not kept in memory.</summary>
+        static bool Wanted(string n)
+        {
+            foreach (var top in unwantedTops) if (n.StartsWith(top, StringComparison.OrdinalIgnoreCase)) return false;
+            foreach (var end in unwantedEnds) if (n.EndsWith(end, StringComparison.OrdinalIgnoreCase)) return false;
+            return true;
+        }
+        static readonly string[] unwantedTops = { "ssl/", "td/", "scenes/", "shader_cache/", "presets/" }, unwantedEnds = { ".geom_dbg", ".lods_base", ".cdt", ".tpl_markup", ".tpl_markup.resource", ".sani.resource", ".tpl.resource" };
+
+        const int CacheVersion = 2;
         static bool TryLoadCache(string path, string key, List<string> files)
         {
             try
@@ -186,13 +188,18 @@ namespace TitusDropsIn
         }
 
         public static bool Exists(string name) => index.ContainsKey(name);
+        /// <summary>A file stored as it is, so any part of it can be read alone: how long it is (0: packed, or not there).</summary>
+        public static long StoredLength(string name) => index.TryGetValue(name, out var e) && e.Method == 0 ? e.USize : 0;
 
         public static IEnumerable<string> Names(Func<string, bool> pred)
         {
             foreach (var k in index.Keys) if (pred(k)) yield return k;
         }
 
-        public static byte[] Read(string name)
+        /// <summary>A whole file (unpacked ahead of time where the last start read it too: ReadAhead).</summary>
+        public static byte[] Read(string name) => ReadAhead.Read('s', name);
+
+        internal static byte[] ReadNow(string name)
         {
             if (!index.TryGetValue(name, out var e)) throw new FileNotFoundException("not in Space Marine 2's archives: " + name);
             return ReadRange(name, 0, -1);
@@ -226,11 +233,13 @@ namespace TitusDropsIn
                 }
                 if (e.Method != 8) throw new IOException($"{name}: zip method {e.Method} not supported");
                 f.Position = dataStart;
-                var comp = new byte[e.CSize];
+                // (one packed buffer per thread, grown as needed: a new one for each of ten thousand files was most of the rubbish)
+                if (packed == null || packed.Length < e.CSize) packed = new byte[Math.Max(e.CSize, 1 << 20)];
+                var comp = packed; int size = (int)e.CSize;
                 int g = 0;
-                while (g < comp.Length) { int k = f.Read(comp, g, comp.Length - g); if (k <= 0) break; g += k; }
+                while (g < size) { int k = f.Read(comp, g, size - g); if (k <= 0) break; g += k; }
                 var outBuf = new byte[e.USize];
-                using (var ds = new DeflateStream(new MemoryStream(comp), CompressionMode.Decompress))
+                using (var ds = new DeflateStream(new MemoryStream(comp, 0, size), CompressionMode.Decompress))
                 {
                     int o = 0;
                     while (o < outBuf.Length) { int k = ds.Read(outBuf, o, outBuf.Length - o); if (k <= 0) break; o += k; }
@@ -245,6 +254,7 @@ namespace TitusDropsIn
 
         public static void CloseAll()
         {
+            packed = null;
             if (streams == null) return;
             foreach (var s in streams.Values) try { s.Dispose(); } catch { }
             streams.Clear();

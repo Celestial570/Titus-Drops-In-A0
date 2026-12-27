@@ -61,7 +61,7 @@ namespace TitusDropsIn.Dow2States
             if (hook) hook.FistTime = Time.time;
             OnStrike(last, core, fwd);
             if (!NetworkServer.active) return;
-            States.Melee.Hit(characterBody, core, fwd, Range, Arc, Damage[Mathf.Min(step, Damage.Length - 1)] * damageStat, 1f, RollCrit(), TypeFor(last), Force);
+            States.Melee.Hit(characterBody, core, fwd, Range, Arc, Damage[Mathf.Min(step, Damage.Length - 1)] * damageStat, 1f, RollCrit(), TypeFor(last), Force, "power");
         }
 
         protected void Blast(Vector3 at, float radius, float coefficient, float force)
@@ -106,8 +106,8 @@ namespace TitusDropsIn.Dow2States
         protected override void OnStrike(bool last, Vector3 core, Vector3 fwd)
         {
             Vector3 at = characterBody.footPosition + fwd * 2.5f;
-            var fx = Fx.Get("RoR2/Base/Mage/OmniImpactVFXLightningMage.prefab");
-            if (fx) EffectManager.SpawnEffect(fx, new EffectData { origin = at, scale = 8f }, false);
+            WarFx.Spawn("GROUND_SLAM", at, 7f);
+            WarFx.Spawn("POWER_BLAST", at + Vector3.up * 0.6f, 5f);
             Footwork.Shake(at, 2f, 35f, 0.5f);
             Blast(at, 8f, 8f, 2600f);
         }

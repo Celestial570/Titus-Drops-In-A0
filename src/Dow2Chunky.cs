@@ -26,18 +26,6 @@ namespace TitusDropsIn
         /// <summary>True for "FOLDMESH" / "DATAMSD" style tags (trailing spaces ignored, case-insensitive).</summary>
         public bool Is(string tag) => string.Equals(Tag.TrimEnd(), tag.TrimEnd(), StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>First direct child with this tag (and name, when given).</summary>
-        public Dow2Chunk Child(string tag, string name = null)
-        {
-            foreach (var c in Children) if (c.Is(tag) && (name == null || c.Name == name)) return c;
-            return null;
-        }
-
-        public IEnumerable<Dow2Chunk> ChildrenOf(string tag)
-        {
-            foreach (var c in Children) if (c.Is(tag)) yield return c;
-        }
-
         /// <summary>Follows a path of tags below this chunk, e.g. "FOLDSKEL/DATAINFO"; a segment may name the chunk: "FOLDMESH[healthy]".</summary>
         public Dow2Chunk Find(string path) => Dow2Chunky.Walk(Children, path);
 
@@ -150,21 +138,5 @@ namespace TitusDropsIn
             }
         }
 
-        /// <summary>An indented outline for logs ("FOLDMODL v1 ... / FOLDMESH ..."), at most maxLines lines.</summary>
-        public string Outline(int maxLines = 200)
-        {
-            var sb = new StringBuilder(); int lines = 0;
-            void Show(List<Dow2Chunk> l, int depth)
-            {
-                foreach (var c in l)
-                {
-                    if (lines++ >= maxLines) return;
-                    sb.Append(' ', depth * 2).Append(c).Append('\n');
-                    Show(c.Children, depth + 1);
-                }
-            }
-            Show(Roots, 0);
-            return sb.ToString();
-        }
     }
 }

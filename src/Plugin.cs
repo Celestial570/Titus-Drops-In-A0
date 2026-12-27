@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -53,6 +54,7 @@ namespace TitusDropsIn
                 else
                 {
                     Sm2Files.BuildIndex();
+                    ReadAhead.Start();
                     Log.LogInfo($"Reading Space Marine 2 from {Sm2Files.Root}: {Sm2Files.Entries} archive entries indexed in {(DateTime.Now - t0).TotalSeconds:0.0}s");
                 }
             }
@@ -64,14 +66,11 @@ namespace TitusDropsIn
             if (Sm2Error == null) Sounds.LoadAllAsync();
             ContentManager.collectContentPackProviders += add => add(new Content());
             var harmony = new Harmony(Guid);
-            harmony.PatchAll(typeof(LanguagePatch));
-            harmony.PatchAll(typeof(SpawnPoolPatch));
-            harmony.PatchAll(typeof(TyranidProjectilePatch));
-            foreach (var p in new[] { typeof(StockEffectsPatch), typeof(GolemShotPatch), typeof(TitanStreamPatch), typeof(BreathFirePatch) })
-                try { harmony.PatchAll(p); }
-                catch (System.Exception e) { Log.LogError($"{p.Name} could not be applied: {e.Message}"); }
-            harmony.PatchAll(typeof(SwarmPatch));
-            harmony.PatchAll(typeof(DeathSeen));
+            // every patch in the mod, each by itself: one the game has moved from under is named in the log and costs only itself
+            foreach (var type in typeof(Plugin).Assembly.GetTypes().Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Length > 0))
+                try { harmony.PatchAll(type); }
+                catch (System.Exception e) { Log.LogError($"{type.Name} could not be applied: {e.Message}"); }
+            EnemyVoice.Listen();
             Legion.Init(harmony);
             States.ReloadBoltRifle.InitAmmoPack(harmony);
             Swarm.Hook();
@@ -88,6 +87,9 @@ namespace TitusDropsIn
         void Update()
         {
             Mixer.UpdateListener(UnityEngine.Camera.main ? UnityEngine.Camera.main.transform : null);
+            Notice.Tick();
+            EdgeLight.Tick();
+            Shade.Tick();
             volumeTimer -= UnityEngine.Time.unscaledDeltaTime;
             if (volumeTimer > 0f) return;
             volumeTimer = 1f;
@@ -100,6 +102,10 @@ namespace TitusDropsIn
                 if (mute != null && mute.GetString() == "1") Mixer.Master = 0f;
             }
         }
+
+        static readonly HashSet<string> told = new HashSet<string>();
+        /// <summary>Something that should not fail did, in code that runs many times a second: said once, not hidden and not repeated.</summary>
+        public static void Once(string what, Exception e) { if (told.Add(what)) Log.LogWarning($"{what} failed (said once): {e}"); }
 
         static float ConVar(string name)
         {
@@ -133,7 +139,7 @@ namespace TitusDropsIn
     {
         static bool Prefix(string token, ref string __result)
         {
-            if (token != null && Tokens.Dynamic.TryGetValue(token, out var f)) { try { __result = f(); return false; } catch { } }   // text read live (the Vox Relay's prices)
+            if (token != null && Tokens.Dynamic.TryGetValue(token, out var f)) { try { __result = f(); return false; } catch (Exception e) { Plugin.Once("writing " + token, e); } }   // text read live (the Vox Relay's prices)
             if (token != null && Tokens.Text.TryGetValue(token, out var s)) { __result = s; return false; }
             return true;
         }

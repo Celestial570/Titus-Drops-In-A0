@@ -44,7 +44,7 @@ for s in ['passive', 'primary', 'secondary', 'utility', 'special']:
     # passive is one; a skill slot holds one or more variants (the first is the default, the rest are picked in the Loadout)
     if slots.count(s) < 1 or (s == 'passive' and slots.count(s) != 1): problems.append(f'skills: slot {s} appears {slots.count(s)} times')
 for r in S['enemies']['rows']:
-    for c in ['spawnSound', 'deathSound', 'hitSound']: snd(f'enemies.{r["id"]}.{c}', r[c])
+    for c in ['spawnSound', 'deathSound', 'hitSound', 'stepSound']: snd(f'enemies.{r["id"]}.{c}', r[c])
     if r['category'] not in ('Basic Monsters', 'Minibosses', 'Champions'): problems.append(f'enemies.{r["id"]}.category "{r["category"]}" not a stage category')
 for r in S['tyranidActions']['rows']:
     if r['enemy'] not in ids('enemies'): problems.append(f'tyranidActions.{r["id"]}.enemy "{r["enemy"]}" missing')
@@ -93,10 +93,22 @@ def tex_of(spec):
     s, _, f = s.partition('@')
     g, _, n = s.partition(':')
     return g, n, f
-attacks = {'main', 'flame', 'laser', 'bomb', 'barrage', 'nova', 'wave'}; seenShots = set()
+attacks = {'main', 'flame', 'laser', 'bomb', 'barrage', 'nova', 'wave', 'plasma', 'plasma_cannon', 'missile', 'krak'}; seenShots = set()
+warFx = {r['fx'] for r in S['effects']['rows']}
+SHAPES = {'puff', 'plume', 'ring', 'shell', 'bullet', 'ball', 'wake', 'beam', 'arc', 'light', 'shake'}
+for r in S['effects']['rows']:
+    if r['shape'] not in SHAPES: problems.append(f'effects.{r["id"]}.shape "{r["shape"]}" not one of {sorted(SHAPES)}')
+    if r['blend'] != 'glow' and 'part_rs_glow_01' in r['texture']: problems.append(f'effects.{r["id"]}: part_rs_glow_01 has no transparency, it only works as glow (as smoke it is a black square)')
+    if r['blend'] not in ('glow', 'smoke', 'plain'): problems.append(f'effects.{r["id"]}.blend "{r["blend"]}"')
+    if not (0 < r['life'] <= 5 and 1 <= r['count'] <= 60): problems.append(f'effects.{r["id"]}: life 0-5 s, count 1-60')
+for r in S['allyVoices']['rows']:
+    for c in ('called', 'attack', 'kill', 'hurt', 'death'): snd(f'allyVoices.{r["id"]}.{c}', r[c])
+for r in S['heroSkills']['rows']:
+    snd(f'heroSkills.{r["id"]}.sound', r['sound'])
+    if r['effect'] != 'none' and r['effect'] not in warFx: problems.append(f'heroSkills.{r["id"]}.effect -> effects "{r["effect"]}" missing')
 for r in S['projectiles']['rows']:
     w = f'projectiles.{r["id"]}'
-    if r['enemy'] not in enemyIds: problems.append(f'{w}.enemy "{r["enemy"]}" not an enemy')
+    if r['enemy'] not in enemyIds | {'ALLY'}: problems.append(f'{w}.enemy "{r["enemy"]}" not an enemy')
     if r['attack'] not in attacks: problems.append(f'{w}.attack "{r["attack"]}" not one of {sorted(attacks)}')
     if (r['enemy'], r['attack']) in seenShots: problems.append(f'{w}: a second row for {r["enemy"]} {r["attack"]}')
     seenShots.add((r['enemy'], r['attack']))
@@ -110,6 +122,9 @@ for r in S['projectiles']['rows']:
     if r['modelAxis'].lstrip('-') not in ('x', 'y', 'z'): problems.append(f'{w}.modelAxis "{r["modelAxis"]}"')
     if r['model'] != 'none' and r['model'].split(':')[0] not in ('sm2', 'dow2'): problems.append(f'{w}.model is sm2:<name> or dow2:<path>')
     for c in ('core', 'glow', 'trail', 'smoke', 'flash', 'hit'):
+        if c == 'hit' and r[c].startswith('fx:'):
+            if r[c][3:] not in warFx: problems.append(f'{w}.hit -> effects "{r[c][3:]}" missing')
+            continue
         g, n, f = tex_of(r[c])
         if g not in ('none', 'sm2', 'dow2') or not re.fullmatch(r'(\d+x\d+(:(\d+|anim))?)?', f): problems.append(f'{w}.{c} "{r[c]}" is not game:name@CxR:frame|v')
 
@@ -201,11 +216,15 @@ if os.path.isdir(sm2):
     for x in S['tyranidActions']['rows']: clip(f'tyranidActions.{x["id"]}.clip', x['clip'])
     for x in S['skills']['rows']:
         if x.get('gadget','none') != 'none': model(f'skills.{x["id"]}.gadget', x['gadget'])
+    for r in S['effects']['rows']:
+        g, n, _ = tex_of(r['texture'])
+        if g == 'sm2' and f'pct/{n}.pct.resource' not in idx: problems.append(f'effects.{r["id"]}.texture "{n}" not in Space Marine 2')
     for r in S['projectiles']['rows']:
         for c in ('core', 'glow', 'trail', 'smoke', 'flash', 'hit'):
+            if r[c].startswith('fx:'): continue
             g, n, _ = tex_of(r[c])
             if g == 'sm2' and f'pct/{n}.pct.resource' not in idx: problems.append(f'projectiles.{r["id"]}.{c}: texture "{n}" not in Space Marine 2')
-        if r['model'].startswith('sm2:'): model(f'projectiles.{r["id"]}.model', r['model'][4:])
+        if r['model'].startswith('sm2:'): model(f'projectiles.{r["id"]}.model', r['model'][4:].split('#')[0])
     banks = {}
     for r in S['sounds']['rows']:
         if r['kind'] == 'dow2': continue   # checked against DoW II below
@@ -214,7 +233,7 @@ if os.path.isdir(sm2):
             m = bnk.resolve(banks[r['bank']], r['name'])
             if not m: problems.append(f'sounds.{r["id"]}: event "{r["name"]}" plays nothing in {r["bank"]}.bnk')
         else:
-            names = [n for n, o, s in sndidx.header(r['media']) if n.startswith(r['name'])]
+            names = [n for n, o, s in sndidx.header(r['media']) if n.startswith(tuple(r['name'].split('|')))]
             if not names: problems.append(f'sounds.{r["id"]}: no voice take "{r["name"]}*" in {r["media"]}')
 else:
     problems.append(f'Space Marine 2 not found at {sm2}: pass its folder')
@@ -259,19 +278,24 @@ def _dow2_shots():
         import sga as _sga
         if not os.path.isdir(_sga.DOW2): print('preflight: Dawn of War II not installed here, its shots and sounds unchecked'); return
         idx = set()
-        for f in _g.glob(_sga.DOW2 + '/*.sga'):
+        for f in _g.glob(_sga.DOW2 + '/*.sga') + (_g.glob(os.path.join(os.path.dirname(_sga.DOW2), 'Locale', 'English', '*.sga')) or _g.glob(os.path.join(os.path.dirname(_sga.DOW2), 'Locale', '*', '*.sga'))):
             try: idx |= {k.lower().replace(chr(92), '/') for k in _sga.Sga(f).entries}
             except Exception: continue
     except Exception as e:
         print('preflight: Dawn of War II shots unchecked:', e); return
     for r in S['projectiles']['rows']:
         for c in ('core', 'glow', 'trail', 'smoke', 'flash', 'hit'):
+            if r[c].startswith('fx:'): continue
             g, n, _ = tex_of(r[c])
             if g == 'dow2' and f'art/fx/textures/{n}.dds'.lower() not in idx: problems.append(f'projectiles.{r["id"]}.{c}: texture "{n}" not in Dawn of War II')
         if r['model'].startswith('dow2:') and r['model'][5:].lower() not in idx: problems.append(f'projectiles.{r["id"]}.model: "{r["model"][5:]}" not in Dawn of War II')
     sounds2 = [k for k in idx if k.endswith('.fsb')]
     for r in S['sounds']['rows']:
-        if r['kind'] == 'dow2' and not any(k.startswith(r['name'].lower()) for k in sounds2): problems.append(f'sounds.{r["id"]}: no sound "{r["name"]}*" in Dawn of War II')
+        if r['kind'] != 'dow2': continue
+        # prefixes separated by |; a * parts the folder from what the name must hold (Dow2Files.Takes); every one of them must find a file
+        for part in r['name'].lower().split('|'):
+            head, _, rest = part.partition('*')
+            if not any(k.startswith(head) and rest in k[len(head):] for k in sounds2): problems.append(f'sounds.{r["id"]}: no sound "{part}*" in Dawn of War II')
 _dow2_shots()
 
 # ---- Customize Titus: slots and pieces

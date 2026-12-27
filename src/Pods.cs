@@ -105,7 +105,6 @@ namespace TitusDropsIn
         public GameObject Model;
         public bool Opened { get; private set; }
         bool begun;
-        static GameObject slam; static bool slamLoaded;
 
         public override bool OnSerialize(NetworkWriter writer, bool initialState) { if (initialState) writer.Write(Size); return initialState; }
         public override void OnDeserialize(NetworkReader reader, bool initialState) { if (initialState) Size = reader.ReadSingle(); }
@@ -123,6 +122,8 @@ namespace TitusDropsIn
                 Model.transform.localRotation = Quaternion.identity;
                 Model.transform.localScale = Vector3.one * (Sheets.Survivor[0].Height / 2.62f) * Size;
             }
+            // its retro-thrusters burn as it comes down, and flare against the ground at the last moment
+            WarFxStream jets = Model ? WarFx.Stream("POD_JET", Model.transform, Fall, () => Vector3.down, Size) : null;
             for (float t = 0f; t < Fall; t += Time.deltaTime)
             {
                 float k = t / Fall;
@@ -131,12 +132,8 @@ namespace TitusDropsIn
             }
             if (Model) Model.transform.position = p;
             Sounds.Play("DROPPOD_LAND", p, null, 1f, true);
-            if (!slamLoaded)
-            {
-                slamLoaded = true;
-                try { slam = Addressables.LoadAssetAsync<GameObject>("RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab").WaitForCompletion(); } catch { }
-            }
-            if (slam) EffectManager.SpawnEffect(slam, new EffectData { origin = p, scale = 6f }, false);
+            if (jets) Destroy(jets.gameObject);
+            WarFx.Spawn("POD_LAND", p, 6f * Size);   // (every machine runs this: nothing to send)
             var doors = Model ? Model.AddComponent<PodDoors>() : null;
             yield return new WaitForSeconds(0.5f);
             if (doors) doors.Open();

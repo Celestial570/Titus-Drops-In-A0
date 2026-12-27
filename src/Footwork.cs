@@ -143,7 +143,7 @@ namespace TitusDropsIn
                 var wave = new Wave { amplitude = amplitude, frequency = 18f, cycleOffset = 0f };
                 ShakeEmitter.CreateSimpleShakeEmitter(at, wave, seconds, radius, true);
             }
-            catch { }
+            catch (Exception e) { Plugin.Once("shaking the camera", e); }
         }
 
         void Run()

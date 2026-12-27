@@ -77,6 +77,12 @@ namespace TitusDropsIn
                 catch (Exception e) { Plugin.Log.LogError("Venerable Dreadnought: " + e); Venerable = null; }
             }
 
+            foreach (var k in new[] { Built, Venerable })
+            {
+                var pivot = k?.Body.GetComponent<ModelLocator>()?.modelTransform?.Find("SM2Pivot"); if (!pivot) continue;
+                var body = k.Body.GetComponent<CharacterBody>(); var photo = Icons.Photo(pivot, "photo_" + k.Row.Id, k == Venerable);
+                if (photo) body.portraitIcon = photo;
+            }
             Plugin.Log.LogInfo($"Dreadnought ready: skills {string.Join(", ", Skills.Keys)}; Venerable {(Venerable != null ? "ready" : "not built")}");
         }
 
@@ -206,7 +212,6 @@ namespace TitusDropsIn
         static bool IsBody(Tyranids.Built b, CharacterBody body) => b != null && b.Body && body.bodyIndex != BodyIndex.None && BodyCatalog.FindBodyIndex(b.Body) == body.bodyIndex;
         /// <summary>Either Dreadnought (the regular or the Venerable).</summary>
         public static bool IsDread(CharacterBody b) => b && (IsBody(Built, b) || IsBody(Venerable, b));
-        public static bool IsVenerable(CharacterBody b) => b && IsBody(Venerable, b);
 
         /// <summary>The living Dreadnought (either kind) a player called, if any.</summary>
         public static CharacterBody Of(CharacterMaster leader) => leader ? CharacterMaster.readOnlyInstancesList
@@ -242,31 +247,12 @@ namespace TitusDropsIn.States
     /// <summary>The Dreadnought's attacks: shared aim, muzzles (its SM2 model's own gun tips) and effects.</summary>
     public abstract class DreadBase : BaseSkillState
     {
-        static bool loaded; protected static GameObject Tracer, Spark, Flame, Slam, Muzzle, Fire;
-        public static GameObject TracerFx => Tracer;
         protected float duration;
         protected abstract string MuzzleNode { get; }
 
         public override void OnEnter()
         {
             base.OnEnter();
-            if (!loaded)
-            {
-                loaded = true;
-                // the game's catalog path first, then the older short one
-                GameObject L(params string[] keys)
-                {
-                    foreach (var a in keys) { try { var g = Addressables.LoadAssetAsync<GameObject>(a).WaitForCompletion(); if (g) return g; } catch { } }
-                    return null;
-                }
-                Tracer = L("RoR2/Base/Characters/Commando/TracerCommandoDefault.prefab", "RoR2/Base/Commando/TracerCommandoDefault.prefab");
-                Spark = L("RoR2/Base/Characters/Commando/HitsparkCommando.prefab", "RoR2/Base/Commando/HitsparkCommando.prefab");
-                Flame = L("RoR2/Base/Characters/Mage/Skills/MageFlamethrowerEffect.prefab", "RoR2/Base/Mage/MageFlamethrowerEffect.prefab");
-                Slam = L("RoR2/Base/Characters/BeetleGroup/BeetleGuard/Skills/BeetleGuardGroundSlam.prefab", "RoR2/Base/BeetleGuard/BeetleGuardGroundSlam.prefab");
-                Muzzle = L("RoR2/Base/Characters/Engi/EngiTurret/Skills/MuzzleflashEngiTurret.prefab", "RoR2/Base/Engi/MuzzleflashEngiTurret.prefab");
-                Fire = L("RoR2/Base/Characters/Mage/Skills/MuzzleflashMageFire.prefab", "RoR2/Base/Mage/MuzzleflashMageFire.prefab");
-                Plugin.Log.LogInfo($"Dreadnought effects: tracer {(bool)Tracer}, hit spark {(bool)Spark}, flamer {(bool)Flame}, stomp {(bool)Slam}, muzzle flash {(bool)Muzzle}, rocket flash {(bool)Fire}");
-            }
             Dreadnought.Used.TryGetValue(GetType().Name, out int n); Dreadnought.Used[GetType().Name] = n + 1;
             if (characterBody) characterBody.SetAimTimer(duration + 1f);
         }
@@ -312,14 +298,14 @@ namespace TitusDropsIn.States
             {
                 next += Interval; shots++;
                 Footwork.Of(characterBody)?.Kick(KickStrength);
-                if (shots % 2 == 1 && Muzzle) EffectManager.SimpleMuzzleFlash(Muzzle, gameObject, "DreadGun", false);
+                if (shots % 2 == 1) WarFx.Muzzle("BOLT_MUZZLE", gameObject, "DreadGun", 1.6f);
                 if (!isAuthority) { base.FixedUpdate(); return; }
                 var tip = Tip(); Vector3 o = tip.position;
                 new BulletAttack
                 {
                     owner = gameObject, weapon = gameObject, origin = o, aimVector = Aim(o), minSpread = 0f, maxSpread = 1.6f, bulletCount = 1,
                     damage = damageStat * Damage, force = 120f * Damage / 0.5f, procCoefficient = 0.6f, maxDistance = 140f, radius = 0.4f, smartCollision = true,
-                    tracerEffectPrefab = Tracer, hitEffectPrefab = Spark, falloffModel = BulletAttack.FalloffModel.None, isCrit = RollCrit(),
+                    tracerEffectPrefab = WarFx.Get("HEAVY_TRACER"), hitEffectPrefab = WarFx.Get("BOLT_HIT"), falloffModel = BulletAttack.FalloffModel.None, isCrit = RollCrit(),
                     damageType = DamageType.Generic, muzzleName = "DreadGun",
                 }.Fire();
             }
@@ -331,7 +317,7 @@ namespace TitusDropsIn.States
     public sealed class DreadFlamer : DreadBase
     {
         protected override string MuzzleNode => "machinegun_small_tip";
-        float next, kickAt; GameObject fx;
+        float next, kickAt; WarFxStream fx;
         public override void Update()
         {
             base.Update();
@@ -341,7 +327,8 @@ namespace TitusDropsIn.States
         public override void OnEnter()
         {
             duration = 2.4f; base.OnEnter();
-            if (Flame) { var tip = Tip(); fx = UnityEngine.Object.Instantiate(Flame, tip.position, Quaternion.LookRotation(GetAimRay().direction), tip); fx.transform.localScale = Vector3.one * 1.8f; }
+            fx = WarFx.Stream("FLAMER", Tip(), duration, () => GetAimRay().direction);
+            Allies.Speak(characterBody, "DREAD_VO_FLAME", 8f);
         }
         public override void FixedUpdate()
         {
@@ -357,10 +344,9 @@ namespace TitusDropsIn.States
                     damageType = DamageType.IgniteOnHit, muzzleName = "DreadFlamer",
                 }.Fire();
             }
-            if (fx) fx.transform.rotation = Quaternion.LookRotation(GetAimRay().direction);
             base.FixedUpdate();
         }
-        public override void OnExit() { if (fx) Destroy(fx); base.OnExit(); }
+        public override void OnExit() { if (fx) fx.Stop(); base.OnExit(); }
     }
 
     /// <summary>The stomp: a foot slammed down in front, flinging everything near away.</summary>
@@ -388,7 +374,7 @@ namespace TitusDropsIn.States
                         baseDamage = damageStat * Damage, baseForce = 2200f, bonusForce = Vector3.up * 1400f, procCoefficient = 1f, crit = RollCrit(),
                         falloffModel = BlastAttack.FalloffModel.None, attackerFiltering = AttackerFiltering.NeverHitSelf, damageType = DamageType.Stun1s,
                     }.Fire();
-                if (Slam) EffectManager.SpawnEffect(Slam, new EffectData { origin = at, scale = Radius }, false);   // (this runs on every machine)
+                WarFx.Spawn("GROUND_SLAM", at, Radius);   // (this runs on every machine)
                 // the foot comes down with the whole sarcophagus behind it: it holds on the impact, the hull drops through it,
                 // and the ground shakes for everyone near
                 var tv = TyranidVisual.Of(characterBody);
@@ -407,13 +393,13 @@ namespace TitusDropsIn.States
         protected override string MuzzleNode => "rocket_tip";
         float next = 0.3f; int fired;
         const int Salvo = 8;
-        public override void OnEnter() { duration = 1.8f; base.OnEnter(); }
+        public override void OnEnter() { duration = 1.8f; base.OnEnter(); Allies.Speak(characterBody, "DREAD_VO_MISSILES", 8f); }
         public override void FixedUpdate()
         {
             if (fired < Salvo && fixedAge >= next)
             {
                 next += 0.12f; fired++;
-                if (Fire) EffectManager.SimpleMuzzleFlash(Fire, gameObject, "DreadRocket", false);
+                WarFx.Muzzle("BOLT_MUZZLE", gameObject, "DreadRocket", 1.6f);
                 Footwork.Of(characterBody)?.Kick(0.7f);     // each launch rocks the shoulders
                 if (!isAuthority) { base.FixedUpdate(); return; }
                 var tip = Tip();
@@ -432,9 +418,10 @@ namespace TitusDropsIn.States
                         if (d < best) { best = d; target = eb.gameObject; }
                     }
                 }
-                if (GlobalEventManager.CommonAssets.missilePrefab)
+                var missile = Projectiles.Of("ALLY", "missile")?.Shot ?? GlobalEventManager.CommonAssets.missilePrefab;
+                if (missile)
                     MissileUtils.FireMissile(tip.position, characterBody, default(ProcChainMask), target, damageStat * 1.8f, RollCrit(),
-                        GlobalEventManager.CommonAssets.missilePrefab, DamageColorIndex.Default, Vector3.up + GetAimRay().direction * 0.5f, 200f, false);
+                        missile, DamageColorIndex.Default, Vector3.up + GetAimRay().direction * 0.5f, 200f, false);
             }
             base.FixedUpdate();
         }
@@ -461,14 +448,14 @@ namespace TitusDropsIn.States
             {
                 next += 0.16f;
                 Footwork.Of(characterBody)?.Kick(0.3f);
-                if (Muzzle) EffectManager.SimpleMuzzleFlash(Muzzle, gameObject, "DreadFlamer", false);
+                WarFx.Muzzle("BOLT_MUZZLE", gameObject, "DreadFlamer", 1.2f);
                 if (!isAuthority) { base.FixedUpdate(); return; }
                 var tip = Tip(); Vector3 o = tip.position;
                 new BulletAttack
                 {
                     owner = gameObject, weapon = gameObject, origin = o, aimVector = Aim(o), minSpread = 0f, maxSpread = 1f, bulletCount = 2,
                     damage = damageStat * 0.6f, force = 200f, procCoefficient = 0.7f, maxDistance = 90f, radius = 0.35f, smartCollision = true,
-                    tracerEffectPrefab = Tracer, hitEffectPrefab = Spark, falloffModel = BulletAttack.FalloffModel.None, isCrit = RollCrit(),
+                    tracerEffectPrefab = WarFx.Get("HEAVY_TRACER"), hitEffectPrefab = WarFx.Get("BOLT_HIT"), falloffModel = BulletAttack.FalloffModel.None, isCrit = RollCrit(),
                     damageType = DamageType.Generic, muzzleName = "DreadFlamer",
                 }.Fire();
             }

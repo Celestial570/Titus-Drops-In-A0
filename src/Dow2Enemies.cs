@@ -26,6 +26,7 @@ namespace TitusDropsIn
 
         public static Tyranids.Built Build(ContentPack pack, EnemiesRow row)
         {
+            using var lap = Lap.Of("DoW2 enemies");
             if (!Dow2Files.EnsureIndexed()) throw new Exception("Dawn of War II not found (" + (Dow2Files.Error ?? "no install") + "): set its folder in the settings");
             var t0 = DateTime.Now;
             var wargear = (row.Dow2Wargear ?? "").Split('|').Select(x => x.Trim()).Where(x => x.Length > 0 && x != "none").ToArray();
@@ -37,14 +38,14 @@ namespace TitusDropsIn
             {
                 Primary = new Color(row.TeamPrimary.x, row.TeamPrimary.y, row.TeamPrimary.z),
                 Secondary = new Color(row.TeamSecondary.x, row.TeamSecondary.y, row.TeamSecondary.z),
-                Trim = new Color(row.TeamTrim.x, row.TeamTrim.y, row.TeamTrim.z),
+                Trim = new Color(row.TeamTrim.x, row.TeamTrim.y, row.TeamTrim.z), Badge = row.TeamBadge,
             };
             var template = Dow2Unit.BuildTerminator(Prefabs.Holder, (int)row.TextureMax, wargear, main, null, team, profile, row.Model);
             template.name = "DOW2" + row.Id;
             var rig = template.GetComponent<Dow2Rig>();
             var rep = Dow2Unit.LastReport;
             // (launchers and walkers' guns name their muzzles their own way, and a walker's gun is not among the infantry's)
-            if (!rig.Muzzle) rig.Muzzle = GunMuzzle(rig, wargear);
+            if (!rig.Muzzle) rig.Muzzle = GunMuzzle(rig, wargear.Append(row.Model));   // (the Wraithguard's cannon is part of the unit's own model)
 
             var srcBody = Addressables.LoadAssetAsync<GameObject>(row.CloneBody).WaitForCompletion();
             var srcMaster = Addressables.LoadAssetAsync<GameObject>(row.CloneMaster).WaitForCompletion();
@@ -83,7 +84,7 @@ namespace TitusDropsIn
             TyranidFit.Capsule(b.Body, body, row, b.Fit);
             OneHurtBox(model, b.Body.GetComponent<HealthComponent>(), height, row.CapsuleRadius);
             vis.Muzzle = TyranidFit.ApplyDow2(body, model, pivot, inst.GetComponent<Dow2Rig>(), row, b.Fit);
-            foreach (var an in model.GetComponentsInChildren<Animator>(true)) an.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            HiddenRig.On(model.gameObject, model.GetComponentsInChildren<Animator>(true));
             var cm = model.GetComponent<CharacterModel>();
             if (cm)
             {
@@ -174,7 +175,7 @@ namespace TitusDropsIn
 
         static readonly string[] muzzleNames = { "marker_muzzle", "mrkr_muzzle_01", "marker_muzzle_right", "marker_muzzle_r", "marker_muzzle_l", "marker_muzzle_autocannon_01" };
         /// <summary>The end of the first gun among the wargear that has one, under any of the names the game's guns use.</summary>
-        static Transform GunMuzzle(Dow2Rig rig, string[] wargear)
+        static Transform GunMuzzle(Dow2Rig rig, IEnumerable<string> wargear)
         {
             foreach (var w in wargear)
             {
@@ -297,7 +298,7 @@ namespace TitusDropsIn
         EnemiesRow row; CharacterBody body; EntityStateMachine[] machines; Dow2Animator anim; Dow2AnimProfile prof;
         readonly Dictionary<EntityStateMachine, EntityStates.EntityState> last = new Dictionary<EntityStateMachine, EntityStates.EntityState>();
         float deathLength = 1.5f, busyUntil; string busyKind;
-        int meleeCount, nextMelee; bool frozen;
+        int meleeCount, nextMelee; bool frozen; EnemyVoice voice;
         public static int Attacks, Strikes, Volleys, Skipped;
         public float DeathLength => deathLength;
 
@@ -320,6 +321,7 @@ namespace TitusDropsIn
             if (body) machines = body.GetComponents<EntityStateMachine>();
             anim = Dow2Animator.Attach(gameObject, body);
             if (anim) anim.Light = true;   // one of the swarm
+            if (body && row != null) voice = EnemyVoice.On(gameObject, row, body, true);
         }
 
         void Awake()   // (not Start: it is drawn once before that, and stood there arms out for a frame)
@@ -399,7 +401,7 @@ namespace TitusDropsIn
                 }
                 foreach (var fi in fields) { float d = (float)fi.GetValue(m.state); if (d > 0.05f && d < 10f) return d; }
             }
-            catch { }
+            catch (Exception e) { Plugin.Once("timing an attack", e); }
             return 0.8f;
         }
 
@@ -443,6 +445,7 @@ namespace TitusDropsIn
                 float frac = m.state != null && HitFraction.TryGetValue(m.state.GetType().Name, out var f) ? f : 0.45f;
                 float hit = prof.Actions[key].Hit, speed = Mathf.Clamp(hit / Mathf.Max(0.12f, dur * frac), 0.6f, 3f);
                 anim.PlayAction(key, speed);
+                if (voice) voice.Strike(hit / speed);
                 busyUntil = Time.time + Mathf.Max(dur, ClipSeconds(key) / speed * 0.7f);
                 Strikes++;
             }
@@ -451,6 +454,7 @@ namespace TitusDropsIn
                 // the volley fits the attack: a charge's raise ends as it fires, a quick shot is quick
                 float len = 1.2f, speed = Mathf.Clamp(len / Mathf.Max(0.3f, dur + 0.3f), 0.6f, 2.5f) * Mathf.Min(1.5f, atk);
                 anim.PlayAction("fire", speed);
+                if (voice) voice.Chatter();
                 busyUntil = Time.time + len / speed;
                 Volleys++;
             }

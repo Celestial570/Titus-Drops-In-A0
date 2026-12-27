@@ -54,18 +54,7 @@ namespace TitusDropsIn
             string env = Environment.GetEnvironmentVariable("TITUSDROPSIN_DOW2DIR");
             if (!string.IsNullOrEmpty(env)) candidates.Add(env);
             // 2. Steam libraries next to this Risk of Rain 2 install, then every library Steam knows.
-            try
-            {
-                string common = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ".."));
-                candidates.Add(Path.Combine(common, "Dawn of War 2"));
-                string steamApps = Path.GetDirectoryName(common);
-                foreach (var probe in new[] { Path.Combine(steamApps, "libraryfolders.vdf"), @"C:\Program Files (x86)\Steam\steamapps\libraryfolders.vdf" })
-                    if (File.Exists(probe))
-                        foreach (Match m in Regex.Matches(File.ReadAllText(probe), "\"path\"\\s+\"([^\"]+)\""))
-                            candidates.Add(Path.Combine(m.Groups[1].Value.Replace("\\\\", "\\"), "steamapps", "common", "Dawn of War 2"));
-            }
-            catch { }
-            candidates.Add(@"C:\Program Files (x86)\Steam\steamapps\common\Dawn of War 2");
+            candidates.AddRange(SteamFolders.Of("Dawn of War 2"));
             foreach (var c in candidates)
             {
                 try
@@ -152,6 +141,29 @@ namespace TitusDropsIn
             foreach (var kv in present) if (!used.Contains(kv.Key)) rest.Add(kv.Value);
             rest.Sort(StringComparer.OrdinalIgnoreCase);
             order.AddRange(rest);
+            // the voices are kept by language, in archives of their own (a patch's _DELTA before what it patches): the installed one, English if there are several
+            try
+            {
+                string locale = Path.Combine(Root, "GameAssets", "Locale");
+                if (Directory.Exists(locale))
+                {
+                    var langs = new List<string>(Directory.GetDirectories(locale));
+                    langs.Sort((a, b) => (Path.GetFileName(b).Equals("English", StringComparison.OrdinalIgnoreCase) ? 1 : 0) - (Path.GetFileName(a).Equals("English", StringComparison.OrdinalIgnoreCase) ? 1 : 0));
+                    foreach (var lang in langs)
+                    {
+                        var speech = new List<string>(Directory.GetFiles(lang, "*.sga"));
+                        if (speech.Count == 0) continue;
+                        speech.Sort((a, b) =>
+                        {
+                            int d = (b.IndexOf("_DELTA", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0) - (a.IndexOf("_DELTA", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0);
+                            return d != 0 ? d : StringComparer.OrdinalIgnoreCase.Compare(a, b);
+                        });
+                        order.AddRange(speech);
+                        break;
+                    }
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Dawn of War II: its voices could not be found: " + e.Message); }
             return order;
         }
 
@@ -254,14 +266,28 @@ namespace TitusDropsIn
             return list;
         }
 
-        /// <summary>Which archive supplies a path (for logs), or null.</summary>
-        public static string ArchiveOf(string path)
+        /// <summary>
+        /// The files of a sound row: prefixes separated by |. A * parts the folder from what the name must hold, as in
+        /// "wav/speech/mp/ork/wb1/*_exe_die" (Dawn of War II names a voice line by who says it, when, and its number).
+        /// </summary>
+        public static List<List<string>> Takes(string spec)
         {
-            if (!EnsureIndexed()) return null;
-            lock (gate) return index.TryGetValue(Norm(path), out var e) ? Path.GetFileName(ArchiveOrder[e.Archive]) : null;
+            var all = new List<List<string>>();
+            foreach (var part in spec.Split('|'))
+            {
+                int star = part.IndexOf('*');
+                var l = List(star < 0 ? part : part.Substring(0, star));
+                string rest = star < 0 ? "" : part.Substring(star + 1);
+                l.RemoveAll(k => !k.EndsWith(".fsb", StringComparison.OrdinalIgnoreCase) || (rest.Length > 0 && k.IndexOf(rest, star, StringComparison.OrdinalIgnoreCase) < 0));
+                if (l.Count > 0) all.Add(l);
+            }
+            return all;
         }
 
-        public static byte[] Read(string path)
+        /// <summary>A whole file (unpacked ahead of time where the last start read it too: ReadAhead).</summary>
+        public static byte[] Read(string path) => ReadAhead.Read('d', Norm(path));
+
+        internal static byte[] ReadNow(string path)
         {
             if (!EnsureIndexed()) throw new FileNotFoundException((Error ?? "Dawn of War II is not available") + ": " + path);
             Entry e;

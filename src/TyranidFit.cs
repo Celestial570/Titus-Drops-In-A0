@@ -253,6 +253,7 @@ namespace TitusDropsIn
         internal static Transform ApplyDow2(CharacterBody body, Transform model, Transform pivot, Dow2Rig rig, EnemiesRow row, Info info)
         {
             Transform Bone(params string[] names) { foreach (var n in names) if (rig.Bones.TryGetValue(n, out var t) && t) return t; return null; }
+            rig.EnsureBones();   // (a copy made under the inactive holder has not woken: its bone list was still empty, so hands, head and chest were pinned to fixed spots)
             var inst = rig.transform;
             Vector3 min = Vector3.one * 1e9f, max = -min;
             foreach (var (p, _) in Skinned(inst, 7)) { min = Vector3.Min(min, p); max = Vector3.Max(max, p); }
@@ -292,6 +293,7 @@ namespace TitusDropsIn
                 string n = pairs[i].name;
                 if (!pairs[i].transform) continue;
                 Transform to = null; string what = "kept";
+                if (n == "BurrowCenter") { pairs[i].name = "NoBurrow"; continue; }   // (a Stone Titan climbs out of the ground among boulders; ours walk in)
                 if (LeftHand.IsMatch(n)) { if (left) to = Anchor("Dow2_" + n, left, left.position); what = "left hand"; }
                 else if (RightHand.IsMatch(n)) { if (right) to = Anchor("Dow2_" + n, right, right.position); what = "right hand"; }
                 else if (n == "MuzzleLeft" || n == "MuzzleRight") { to = Anchor("Dow2_" + n, muzzle, muzzle.position + model.right * ((n == "MuzzleLeft" ? -0.12f : 0.12f) * height)); what = "muzzle"; }
@@ -378,6 +380,7 @@ namespace TitusDropsIn
                 string n = pairs[i].name; var old = pairs[i].transform;
                 if (!old) continue;
                 Transform to = null; string what = "kept";
+                if (n == "BurrowCenter") { pairs[i].name = "NoBurrow"; continue; }   // (as below)
                 Transform left = Node(row.HandL), right = Node(row.HandR), head = Node(row.Head), chest = Node(row.Chest);
                 if (n.StartsWith("FireVoidspikes"))
                 {
@@ -423,6 +426,7 @@ namespace TitusDropsIn
                 if (kind == null) return;
                 // (a Stone Titan's fist rises from the ground only for a Stone Titan)
                 if (Tyranids.Eruption && fireProjectileInfo.projectilePrefab == Tyranids.StoneFist) { fireProjectileInfo.projectilePrefab = Tyranids.Eruption; return; }
+                if (!Projectiles.IsAttack(fireProjectileInfo.projectilePrefab)) return;
                 Transform muzzle;
                 var vis = TyranidVisual.Of(body);
                 if (vis) muzzle = vis.Muzzle; else { var dv = Dow2EnemyVisual.Of(body); muzzle = dv ? dv.Muzzle : null; }

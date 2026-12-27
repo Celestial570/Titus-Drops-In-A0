@@ -519,7 +519,7 @@
    "clipSpeed": 1.15,
    "upperBody": false,
    "sound": "JETPACK_DASH",
-   "voice": "none",
+   "voice": "VO_JETPACK",
    "barrier": 0,
    "interrupt": "PrioritySkill",
    "isCombat": false,

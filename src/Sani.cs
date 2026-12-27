@@ -44,6 +44,7 @@ namespace TitusDropsIn
 
         public static Sani Load(string clip)
         {
+            using var lap = Lap.Of("SM2 clips");
             string key = Find(clip) ?? throw new System.IO.FileNotFoundException("animation not in Space Marine 2: " + clip);
             var b = Sm2Files.Read(key);
             if (Encoding.ASCII.GetString(b, 0, 4) != "ETNA") throw new FormatException(clip + ": not ETNA");

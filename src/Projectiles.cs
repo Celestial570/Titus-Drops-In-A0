@@ -26,10 +26,10 @@ namespace TitusDropsIn
     public static class Projectiles
     {
         /// <summary>A texture out of either game, with its sheet of frames: "sm2:name" or "dow2:path", then "@CxR" (columns x rows of
-        /// frames), ":n" (one frame) or ":anim" (played through), and "|v" where the picture runs up the texture instead of along it.</summary>
+        /// frames), ":n" (one frame), ":anim" (played through) or ":row" (one row of it played through), and "|v" where the picture runs up the texture instead of along it.</summary>
         public sealed class Tex
         {
-            public Texture2D T; public int Cols = 1, Rows = 1, Cell; public bool Anim, AlongV;
+            public Texture2D T; public int Cols = 1, Rows = 1, Cell; public bool Anim, RowAnim, AlongV;
             readonly Dictionary<float, Material> glow = new Dictionary<float, Material>(); Material plain;
 
             /// <summary>Light: added to what is behind it. (Unity's sprite shader multiplies colour by alpha and lets alpha hide what is
@@ -40,7 +40,7 @@ namespace TitusDropsIn
                 const float K = 64f;
                 float c = K * Mathf.Max(0.05f, bright);
                 if (QualitySettings.activeColorSpace == ColorSpace.Linear) c = Mathf.LinearToGammaSpace(c);   // (a material's colour is taken as gamma)
-                m = new Material(Shader) { name = "PF_glow_" + (T ? T.name : "white"), mainTexture = T, color = new Color(c, c, c, 1f / K) };
+                m = new Material(Shader) { name = "PF_glow_" + (T ? T.name : "white"), mainTexture = T, color = new Color(c, c, c, 1f / K), renderQueue = 3100 };   // (light over the smoke it lights)
                 return glow[bright] = m;
             }
             /// <summary>Smoke and matter: laid over what is behind it.</summary>
@@ -52,8 +52,30 @@ namespace TitusDropsIn
                 i = Mathf.Clamp(i, 0, Frames - 1);
                 return new Rect(i % Cols / (float)Cols, i / Cols / (float)Rows, 1f / Cols, 1f / Rows);
             }
-            static Shader shader;
-            static Shader Shader => shader ? shader : shader = UnityEngine.Shader.Find("Sprites/Default");
+            static Shader Shader => SpriteShader ? SpriteShader : throw new InvalidOperationException("Unity's sprite shader was not found");
+        }
+
+        static Shader spriteShader;
+        /// <summary>
+        /// Unity's own sprite shader, taken from a sprite renderer's default material. Not by Shader.Find: the community bugfix pack
+        /// every mod profile has (RoR2BepInExPack) answers it from a list of the game's shaders and throws for any other name.
+        /// </summary>
+        public static Shader SpriteShader
+        {
+            get
+            {
+                if (spriteShader) return spriteShader;
+                var go = new GameObject("PF_ShaderProbe") { hideFlags = HideFlags.HideAndDontSave };
+                try
+                {
+                    var m = go.AddComponent<SpriteRenderer>().sharedMaterial;
+                    if (m && m.shader && m.shader.name == "Sprites/Default") spriteShader = m.shader;
+                }
+                finally { UnityEngine.Object.DestroyImmediate(go); }
+                if (!spriteShader) spriteShader = Resources.FindObjectsOfTypeAll<Shader>().FirstOrDefault(s => s && s.name == "Sprites/Default");
+                if (!spriteShader) try { spriteShader = Shader.Find("Sprites/Default"); } catch { }
+                return spriteShader;
+            }
         }
 
         public sealed class Look
@@ -63,21 +85,24 @@ namespace TitusDropsIn
             public GameObject Shot, Ghost, HitFx, ChargeFx, Line, Stream;
             public float DamageScale = 1f;
             public Color CoreC, GlowC, TrailC, SmokeC, HitC;
-            public string Note = "";
+            public string Note = "", HitWar;   // HitWar: the burst is one of the effects sheet's ("fx:FRAG_BLAST")
             // test mode and the fork check
             public int Fired, Seen, Hits;
         }
 
         static readonly Dictionary<string, Look> looks = new Dictionary<string, Look>();
         static readonly Dictionary<string, Tex> textures = new Dictionary<string, Tex>();
+        // the base monsters' own attacks, and the row that takes each one's place. Nothing else an enemy sends out is touched: an elite's
+        // lightning or orbs, an item's missiles. (Turned into its shots too, an Overloading elite's lightning made a new shot of every hit, without end.)
         static readonly Dictionary<GameObject, string> attackOf = new Dictionary<GameObject, string>();
+        /// <summary>An attack of the unit's own, base monster's or ours: it leaves from its weapon.</summary>
+        public static bool IsAttack(GameObject prefab) => prefab && (attackOf.ContainsKey(prefab) || ours.Contains(prefab));
         static readonly HashSet<GameObject> ours = new HashSet<GameObject>();
         public static readonly List<string> Missing = new List<string>();
         public static IEnumerable<Look> All => looks.Values;
         public static string Error;
         /// <summary>An effect with nothing in it: for states that must be given one. Blank stays until its state removes it; Nothing goes by itself.</summary>
         public static GameObject Blank, Nothing;
-        static readonly Tex White = new Tex();
 
         public static string Key(string enemy, string attack) => enemy + "|" + attack;
         public static Look Of(string enemy, string attack) => looks.TryGetValue(Key(enemy, attack), out var l) ? l : null;
@@ -91,12 +116,13 @@ namespace TitusDropsIn
         // ------------------------------------------------------------------ building
         const string Fireball = "RoR2/Base/Lemurian/Fireball.prefab", BigFireball = "RoR2/Base/LemurianBruiser/LemurianBigFireball.prefab",
             WispCannon = "RoR2/Base/GreaterWisp/WispCannon.prefab", Voidspike = "RoR2/Base/ImpBoss/ImpVoidspikeProjectile.prefab",
-            VagrantCannon = "RoR2/Base/Vagrant/VagrantCannon.prefab", TrackingBomb = "RoR2/Base/Vagrant/VagrantTrackingBomb.prefab", Sunder = "RoR2/Base/BeetleGuard/Sunder.prefab";
+            Missile = "RoR2/Base/Common/MissileProjectile.prefab", Grenade = "RoR2/Base/Commando/CommandoGrenadeProjectile.prefab", VagrantCannon = "RoR2/Base/Vagrant/VagrantCannon.prefab", TrackingBomb = "RoR2/Base/Vagrant/VagrantTrackingBomb.prefab", Sunder = "RoR2/Base/BeetleGuard/Sunder.prefab", TitanRock = "RoR2/Base/Titan/TitanRockProjectile.prefab";
         static GameObject Load(string address) => Addressables.LoadAssetAsync<GameObject>(address).WaitForCompletion();
 
         public static void Build(ContentPack pack)
         {
             var t0 = DateTime.Now;
+            foreach (var a in new[] { Fireball, BigFireball, WispCannon, Voidspike, TitanRock }) attackOf[Load(a)] = "main";
             attackOf[Load(VagrantCannon)] = "barrage"; attackOf[Load(TrackingBomb)] = "bomb"; attackOf[Load(Sunder)] = "wave";
             Blank = FxPrefab("PF_Blank"); Nothing = FxPrefab("PF_Nothing"); Nothing.AddComponent<Vanish>();
             pack.effectDefs.Add(new[] { new EffectDef(Blank), new EffectDef(Nothing) });
@@ -104,11 +130,39 @@ namespace TitusDropsIn
             foreach (var row in Sheets.Projectiles)
             {
                 var kind = Tyranids.Of(row.Enemy);
-                if (kind == null) continue;   // its game is not installed, or the unit could not be built
+                if (kind == null && row.Enemy != "ALLY") continue;   // its game is not installed, or the unit could not be built
                 try { BuildRow(pack, row, kind); built++; }
                 catch (Exception e) { looks.Remove(Key(row.Enemy, row.Attack)); Missing.Add(row.Id + ": " + e.Message); Plugin.Log.LogError($"projectile {row.Id} could not be built, {row.Enemy} keeps its base monster's: {e}"); }
             }
             Plugin.Log.LogInfo($"projectiles: {built} of {Sheets.Projectiles.Length} rows built in {(DateTime.Now - t0).TotalSeconds:0.0}s, {textures.Count} textures" + (Missing.Count > 0 ? "; missing: " + string.Join(", ", Missing.Take(8)) : ""));
+        }
+
+        // a hair of light with a soft edge: a plain white strip in its place read as a solid bar
+        static Tex aimTex;
+        static Tex AimTex
+        {
+            get
+            {
+                if (aimTex != null) return aimTex;
+                var t = new Texture2D(4, 64, TextureFormat.RGBA32, false, true) { name = "aim", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                for (int y = 0; y < 64; y++)
+                {
+                    float d = Mathf.Abs(y - 31.5f) / 31.5f, v = Mathf.Exp(-d * d * 60f) + 0.18f * Mathf.Exp(-d * d * 7f) * (1f - d);
+                    for (int x = 0; x < 4; x++) t.SetPixel(x, y, new Color(v, v, v, 1f));
+                }
+                t.Apply(false, true);
+                return aimTex = new Tex { T = t };
+            }
+        }
+        /// <summary>The aiming line's colour: the first of the shot's colours that is one (most Dawn of War II rounds keep theirs in the texture), at the same strength for every row.</summary>
+        static Color AimColor(ProjectilesRow row)
+        {
+            Vector3 c = row.Enemy.StartsWith("ELD") ? new Vector3(0.25f, 0.65f, 1f) : new Vector3(1f, 0.32f, 0.08f);
+            foreach (var v in new[] { row.GlowColor, row.TrailColor, row.HitColor })
+                if (Mathf.Max(v.x, v.y, v.z) - Mathf.Min(v.x, v.y, v.z) > 0.25f) { c = v; break; }
+            c /= Mathf.Max(0.01f, Mathf.Max(c.x, c.y, c.z));
+            var k = new Color(c.x * c.x, c.y * c.y, c.z * c.z, 0.85f);   // (squared: a pastel burns out to white)
+            return k;
         }
 
         static Color Tint(Vector3 v) => new Color(v.x, v.y, v.z, 1f).linear;
@@ -118,7 +172,7 @@ namespace TitusDropsIn
             string key = Key(row.Enemy, row.Attack);
             var l = new Look
             {
-                Row = row, Core = Texture(row.Core), Glow = Texture(row.Glow), Trail = Texture(row.Trail), Smoke = Texture(row.Smoke), Flash = Texture(row.Flash), Hit = Texture(row.Hit),
+                Row = row, Core = Texture(row.Core), Glow = Texture(row.Glow), Trail = Texture(row.Trail), Smoke = Texture(row.Smoke), Flash = Texture(row.Flash), Hit = row.Hit.StartsWith("fx:") ? null : Texture(row.Hit), HitWar = row.Hit.StartsWith("fx:") ? row.Hit.Substring(3) : null,
                 CoreC = Tint(row.CoreColor), GlowC = Tint(row.GlowColor), TrailC = Tint(row.TrailColor), SmokeC = Tint(row.SmokeColor), HitC = Tint(row.HitColor),
             };
             looks[key] = l;
@@ -131,8 +185,8 @@ namespace TitusDropsIn
             // the line a Golem or a Titan aims with before it fires: the player's warning, in the shot's colour
             l.Line = FxPrefab(name + "_Aim");
             var lr = l.Line.AddComponent<LineRenderer>();
-            lr.useWorldSpace = true; lr.positionCount = 2; lr.sharedMaterial = White.Glow(1.5f); lr.shadowCastingMode = ShadowCastingMode.Off; lr.receiveShadows = false;
-            lr.startColor = lr.endColor = new Color(l.GlowC.r, l.GlowC.g, l.GlowC.b, 0.7f); lr.startWidth = lr.endWidth = 0f;
+            lr.useWorldSpace = true; lr.positionCount = 2; lr.sharedMaterial = AimTex.Glow(1f); lr.shadowCastingMode = ShadowCastingMode.Off; lr.receiveShadows = false;
+            lr.startColor = lr.endColor = AimColor(row); lr.startWidth = lr.endWidth = 0f;
 
             if (row.Kind == "jet" || row.Kind == "beam")
             {
@@ -153,7 +207,7 @@ namespace TitusDropsIn
             }
         }
 
-        static GameObject FxPrefab(string name)
+        internal static GameObject FxPrefab(string name)
         {
             var go = new GameObject(name);
             go.transform.SetParent(Prefabs.Holder, false);
@@ -218,8 +272,9 @@ namespace TitusDropsIn
         {
             var row = l.Row;
             // the projectile the base monster would fire: what it does to its target is what the new one does
-            string baseBody = kind.Row.CloneBody;
-            string stock = row.Attack == "bomb" ? TrackingBomb : row.Attack == "barrage" ? VagrantCannon : row.Attack == "wave" ? Sunder
+            // (the allies' rounds, enemy "ALLY": their missile and grenade are the game's own to fly and burst, and look like the Chapter's)
+            string baseBody = kind != null ? kind.Row.CloneBody : "";
+            string stock = row.Attack == "missile" ? Missile : row.Attack == "krak" ? Grenade : row.Attack == "bomb" ? TrackingBomb : row.Attack == "barrage" ? VagrantCannon : row.Attack == "wave" ? Sunder
                 : baseBody.Contains("/GreaterWisp/") ? WispCannon : baseBody.Contains("/ImpBoss/") ? Voidspike : baseBody.Contains("LemurianBruiser") ? BigFireball : Fireball;
             bool own = row.Base == "stock";
             var src = Load(own ? stock : row.Base == "blast" ? BigFireball : Fireball);
@@ -229,6 +284,7 @@ namespace TitusDropsIn
 #pragma warning disable CS0618
             pc.ghostPrefab = l.Ghost;
 #pragma warning restore CS0618
+            foreach (var ev in go.GetComponents<AkEvent>()) UnityEngine.Object.DestroyImmediate(ev);   // (a missile's own launch and burst sounds)
             pc.startSound = ""; flightLoop?.SetValue(pc, null);
             pc.allowPrediction = false;   // fired by the host for everyone: each machine draws the host's round
 
@@ -236,6 +292,13 @@ namespace TitusDropsIn
             var boom = go.GetComponent<ProjectileImpactExplosion>();
             var single = go.GetComponent<ProjectileSingleTargetImpact>();
             var notes = new List<string>();
+            if (single)
+            {
+                single.hitSound = null; single.enemyHitSound = null;    // (the row's own sounds, not a missile's or a fireball's)
+#pragma warning disable CS0618
+                single.hitSoundString = ""; single.enemyHitSoundString = "";
+#pragma warning restore CS0618
+            }
             if (own)
             {
                 // every effect it carries (burst, pops, fizzle) becomes the row's own
@@ -270,10 +333,7 @@ namespace TitusDropsIn
                 }
                 if (single)
                 {
-                    single.impactEffect = boom ? null : l.HitFx; single.destroyOnWorld = true; single.destroyWhenNotAlive = true; single.hitSound = null; single.enemyHitSound = null;
-#pragma warning disable CS0618
-                    single.hitSoundString = ""; single.enemyHitSoundString = "";
-#pragma warning restore CS0618
+                    single.impactEffect = boom ? null : l.HitFx; single.destroyOnWorld = true; single.destroyWhenNotAlive = true;
                 }
                 if (!boom && !single) throw new Exception("the projectile it is built on deals no damage of its own");
                 var pd = go.GetComponent<ProjectileDamage>();
@@ -290,7 +350,7 @@ namespace TitusDropsIn
                         else if (c is BoxCollider bx) { bx.size = Vector3.one * row.HitRadius * 2f; bx.center = Vector3.zero; }
                     }
                 // the base monster's round puts only part of its damage in its burst: the same total here
-                if (row.Attack == "main" && !baseBody.Contains("/Golem/"))
+                if (kind != null && row.Attack == "main" && !baseBody.Contains("/Golem/"))
                 {
                     var sb = Load(stock).GetComponent<ProjectileImpactExplosion>();
                     if (sb && sb.blastDamageCoefficient > 0.01f) l.DamageScale = sb.blastDamageCoefficient;
@@ -308,7 +368,7 @@ namespace TitusDropsIn
 #pragma warning restore CS0618
         }
 
-        static Tex Texture(string spec)
+        internal static Tex Texture(string spec)
         {
             if (string.IsNullOrEmpty(spec) || spec == "none") return null;
             if (textures.TryGetValue(spec, out var t)) return t;
@@ -320,7 +380,7 @@ namespace TitusDropsIn
             {
                 var f = s.Substring(at + 1).Split(':'); s = s.Substring(0, at);
                 var cr = f[0].Split('x'); t.Cols = int.Parse(cr[0]); t.Rows = int.Parse(cr[1]);
-                if (f.Length > 1) { if (f[1] == "anim") t.Anim = true; else t.Cell = int.Parse(f[1]); }
+                if (f.Length > 1) { if (f[1] == "anim") t.Anim = true; else if (f[1] == "row") { t.Anim = t.RowAnim = true; } else t.Cell = int.Parse(f[1]); }
                 else t.Cell = -1;   // any one of them
             }
             try
@@ -340,8 +400,7 @@ namespace TitusDropsIn
         /// <summary>The base monster fires: its projectile becomes the row's (the start is already the weapon's muzzle).</summary>
         public static void Swap(ref FireProjectileInfo info, CharacterBody body, string enemy, Transform muzzle)
         {
-            if (!info.projectilePrefab || ours.Contains(info.projectilePrefab)) return;
-            if (!attackOf.TryGetValue(info.projectilePrefab, out var attack)) attack = "main";
+            if (!info.projectilePrefab || !attackOf.TryGetValue(info.projectilePrefab, out var attack)) return;
             var l = Of(enemy, attack);
             if (l == null || !l.Shot) return;
             Arm(ref info, l);
@@ -414,11 +473,13 @@ namespace TitusDropsIn
 
         // the camera everything flat turns to
         static int camFrame = -1; static Vector3 cam;
+        /// <summary>Set by the self-check while it films from its own spot, so the effects turn to that and not to the player's camera.</summary>
+        internal static Func<Vector3?> EyeAt;
         public static Vector3 Eye
         {
             get
             {
-                if (camFrame != Time.frameCount) { camFrame = Time.frameCount; var c = Camera.main; if (c) cam = c.transform.position; }
+                if (camFrame != Time.frameCount) { camFrame = Time.frameCount; var c = Camera.main; var e = EyeAt?.Invoke(); if (e != null) cam = e.Value; else if (c) cam = c.transform.position; }
                 return cam;
             }
         }
@@ -431,9 +492,9 @@ namespace TitusDropsIn
         readonly GameObject go; readonly Mesh mesh;
         readonly List<Vector3> v = new List<Vector3>(); readonly List<Vector2> uv = new List<Vector2>(); readonly List<Color> col = new List<Color>(); readonly List<int> tri = new List<int>();
 
-        public FxMesh(Material m)
+        public FxMesh(Material m, bool keep = false)
         {
-            go = new GameObject("PF_Fx");
+            go = new GameObject("PF_Fx"); if (keep) UnityEngine.Object.DontDestroyOnLoad(go);
             mesh = new Mesh { name = "PF_Fx" }; mesh.MarkDynamic();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
@@ -467,6 +528,33 @@ namespace TitusDropsIn
             Face(i);
         }
 
+        /// <summary>A cloud facing the camera that thins out where it nears the ground (a plane: normal and offset), instead of being cut off in a line.</summary>
+        public void Cloud(Vector3 p, float size, float rot, Rect f, Color c, Vector4 floor)
+        {
+            var n = new Vector3(floor.x, floor.y, floor.z);
+            if (Vector3.Dot(n, p) + floor.w > size * 0.95f) { Billboard(p, size, rot, f, c); return; }
+            Vector3 z = Projectiles.Eye - p; if (z.sqrMagnitude < 1e-4f) return;
+            z.Normalize();
+            Vector3 x = Vector3.Cross(Vector3.up, z); if (x.sqrMagnitude < 1e-5f) x = Vector3.right; x.Normalize();
+            Vector3 y = Vector3.Cross(z, x);
+            if (rot != 0f) { float cs = Mathf.Cos(rot), sn = Mathf.Sin(rot); var x2 = x * cs + y * sn; y = y * cs - x * sn; x = x2; }
+            const int N = 5; int first = v.Count; float soft = 1f / Mathf.Max(0.05f, size * 0.22f);
+            for (int b = 0; b <= N; b++)
+                for (int a = 0; a <= N; a++)
+                {
+                    float u = a / (float)N, w = b / (float)N;
+                    var q = p + x * ((u - 0.5f) * size) + y * ((w - 0.5f) * size);
+                    var k = c; k.a *= Mathf.Clamp01((Vector3.Dot(n, q) + floor.w) * soft);
+                    Corner(q, Mathf.Lerp(f.xMin, f.xMax, u), Mathf.Lerp(f.yMax, f.yMin, w), k);
+                }
+            for (int b = 0; b < N; b++)
+                for (int a = 0; a < N; a++)
+                {
+                    int i = first + b * (N + 1) + a, up = i + N + 1;
+                    tri.Add(i); tri.Add(up); tri.Add(up + 1); tri.Add(i); tri.Add(up + 1); tri.Add(i + 1);
+                }
+        }
+
         /// <summary>A long piece lying along its flight, its head (the texture's right end) at the front, rolled to face the camera.</summary>
         public void Streak(Vector3 head, Vector3 dir, float length, float width, Rect f, bool alongV, Color c)
         {
@@ -477,6 +565,45 @@ namespace TitusDropsIn
             int i = v.Count;
             if (alongV) { Corner(tail - side, f.xMin, f.yMax, c); Corner(head - side, f.xMin, f.yMin, c); Corner(head + side, f.xMax, f.yMin, c); Corner(tail + side, f.xMax, f.yMax, c); }
             else { Corner(tail - side, f.xMin, f.yMax, c); Corner(head - side, f.xMax, f.yMax, c); Corner(head + side, f.xMax, f.yMin, c); Corner(tail + side, f.xMin, f.yMin, c); }
+            Face(i);
+        }
+
+        /// <summary>A streak that stands on its foot; soft: fading in over its lowest third, so the ground does not cut it off in a line.</summary>
+        public void Plume(Vector3 head, Vector3 dir, float length, float width, Rect f, Color c, bool soft)
+        {
+            if (!soft) { Streak(head, dir, length, width, f, true, c); return; }
+            Vector3 tail = head - dir * length, mid = tail + dir * (length * 0.35f);
+            Vector3 side = Vector3.Cross(dir, Projectiles.Eye - (head + tail) * 0.5f);
+            if (side.sqrMagnitude < 1e-6f) return;
+            side = side.normalized * (width * 0.5f);
+            float vm = Mathf.Lerp(f.yMax, f.yMin, 0.35f); var none = c; none.a = 0f;
+            int i = v.Count;
+            Corner(tail - side, f.xMin, f.yMax, none); Corner(mid - side, f.xMin, vm, c); Corner(mid + side, f.xMax, vm, c); Corner(tail + side, f.xMax, f.yMax, none);
+            Face(i); i = v.Count;
+            Corner(mid - side, f.xMin, vm, c); Corner(head - side, f.xMin, f.yMin, c); Corner(head + side, f.xMax, f.yMin, c); Corner(mid + side, f.xMax, vm, c);
+            Face(i);
+        }
+
+        /// <summary>A square lying across an axis (a ring on the ground).</summary>
+        public void Flat(Vector3 p, Vector3 n, float size, float rot, Rect f, Color c)
+        {
+            Vector3 x = Vector3.Cross(n, Mathf.Abs(n.y) > 0.9f ? Vector3.forward : Vector3.up).normalized; x = Quaternion.AngleAxis(rot * Mathf.Rad2Deg, n) * x;
+            Vector3 y = Vector3.Cross(n, x) * (size * 0.5f); x *= size * 0.5f;
+            int i = v.Count;
+            Corner(p - x - y, f.xMin, f.yMax, c); Corner(p - x + y, f.xMin, f.yMin, c); Corner(p + x + y, f.xMax, f.yMin, c); Corner(p + x - y, f.xMax, f.yMax, c);
+            Face(i);
+        }
+
+        /// <summary>A length of a ray or a trail, each end turned to the camera by itself (one end may be right beside it).</summary>
+        public void Beam(Vector3 a, Vector3 b, float wa, float wb, float ta, float tb, float ka, float kb, Rect f, Color c)
+        {
+            Vector3 d = b - a, sa = Vector3.Cross(d, Projectiles.Eye - a), sb = Vector3.Cross(d, Projectiles.Eye - b);
+            if (sa.sqrMagnitude < 1e-8f || sb.sqrMagnitude < 1e-8f) return;
+            sa = sa.normalized * (wa * 0.5f); sb = sb.normalized * (wb * 0.5f);
+            float va = Mathf.LerpUnclamped(f.yMax, f.yMin, ta), vb = Mathf.LerpUnclamped(f.yMax, f.yMin, tb);
+            var ca = c; ca.a *= ka; var cb = c; cb.a *= kb;
+            int i = v.Count;
+            Corner(a - sa, f.xMin, va, ca); Corner(b - sb, f.xMin, vb, cb); Corner(b + sb, f.xMax, vb, cb); Corner(a + sa, f.xMax, va, ca);
             Face(i);
         }
 
@@ -546,42 +673,94 @@ namespace TitusDropsIn
         void OnDestroy() { glow?.Destroy(); smoke?.Destroy(); }
     }
 
-    /// <summary>Short-lived flat pieces: a muzzle's flash, a burst, sparks, flame. Goes when the last is gone.</summary>
+    /// <summary>
+    /// Short-lived flat pieces: a muzzle's flash, a burst, sparks, flame, smoke. All pieces of one texture and strength are drawn together
+    /// as one mesh, however many weapons and hits they come from.
+    /// </summary>
     sealed class Puffs : MonoBehaviour
     {
-        public struct P { public Vector3 At, V; public float Born, Life, S0, S1, Rot, Drag, Fall, Streak; public Color C; public int Cell; }
-        readonly List<P> live = new List<P>(); FxMesh mesh; Projectiles.Tex tex;
-        public bool Hold;
-
-        public static Puffs Make(Projectiles.Tex t, Material m)
+        public enum Shape : byte { Puff, Plume, Ring, Shell, Bullet, Ball, Wake, Arc }
+        public struct P
         {
-            var p = new GameObject("PF_Puffs").AddComponent<Puffs>();
-            p.tex = t; p.mesh = new FxMesh(m);
-            return p;
+            public Vector3 At, V, Axis; public float Born, Life, S0, S1, Rot, Drag, Fall, Streak, Delay, Length, Dist, Speed; public Color C; public int Cell; public Shape Shape; public Transform Follow;
+            internal bool Tied;
+            /// <summary>The ground under a cloud (normal and offset; zero: none near).</summary>
+            public Vector4 Floor;
+        }
+        const int Most = 1500;
+        static readonly Dictionary<Material, Puffs> shared = new Dictionary<Material, Puffs>();
+        public static int Live { get { int n = 0; foreach (var p in shared.Values) if (p) n += p.live.Count; return n; } }
+        readonly List<P> live = new List<P>(); FxMesh mesh; Projectiles.Tex tex; bool lit, empty = true;
+
+        public static Puffs Make(Projectiles.Tex t, Material m, bool lit = false)
+        {
+            if (shared.TryGetValue(m, out var p) && p) return p;
+            var go = new GameObject("PF_Puffs_" + m.name); DontDestroyOnLoad(go);
+            p = go.AddComponent<Puffs>();
+            p.tex = t; p.mesh = new FxMesh(m, true); p.lit = lit;
+            return shared[m] = p;
         }
         public void Add(P p)
         {
-            p.Born = Time.time;
+            if (live.Count >= Most) return;
+            p.Born = Time.time + p.Delay; p.Tied = p.Follow;
             if (!tex.Anim) p.Cell = tex.Cell < 0 ? UnityEngine.Random.Range(0, tex.Frames) : tex.Cell;
+            else if (tex.RowAnim) p.Cell = UnityEngine.Random.Range(0, tex.Rows);
             live.Add(p);
         }
         void LateUpdate()
         {
-            float dt = Time.deltaTime;
+            if (live.Count == 0) { if (!empty) { mesh.Begin(); mesh.End(); empty = true; } return; }
+            empty = false;
+            float dt = Time.deltaTime; var place = lit ? WarFx.Ambient : Color.white;
             mesh.Begin();
             for (int i = live.Count - 1; i >= 0; i--)
             {
                 var p = live[i]; float t = (Time.time - p.Born) / Mathf.Max(0.01f, p.Life);
-                if (t >= 1f) { live.RemoveAt(i); continue; }
-                p.V *= Mathf.Exp(-p.Drag * dt); p.V.y -= p.Fall * dt; p.At += p.V * dt; live[i] = p;
-                var f = tex.Frame(tex.Anim ? (int)(t * tex.Frames) : p.Cell);
-                var c = p.C; c.a *= tex.Anim ? Mathf.Clamp01((1f - t) * 4f) : 1f - t * t;
-                float s = Mathf.Lerp(p.S0, p.S1, 1f - (1f - t) * (1f - t));
-                if (p.Streak > 0f) { float v = p.V.magnitude; if (v > 0.01f) mesh.Streak(p.At, p.V / v, s * p.Streak, s, f, tex.AlongV, c); }
-                else mesh.Billboard(p.At, s, p.Rot, f, c);
+                if (t >= 1f || p.Tied && !p.Follow) { live[i] = live[live.Count - 1]; live.RemoveAt(live.Count - 1); continue; }
+                if (t < 0f) continue;
+                if (p.Drag > 0f) p.V *= Mathf.Exp(-p.Drag * dt);
+                p.V.y -= p.Fall * dt; p.At += p.V * dt; live[i] = p;
+                Vector3 at = p.At, axis = p.Axis, v3 = p.V;
+                if (p.Tied) { var q = p.Follow.rotation; at = p.Follow.position + q * at; axis = q * axis; v3 = q * v3; }
+                int cell = tex.RowAnim ? p.Cell * tex.Cols + Mathf.Min(tex.Cols - 1, (int)(t * tex.Cols)) : tex.Anim ? (int)(t * tex.Frames) : p.Cell;
+                var f = tex.Frame(cell);
+                var c = p.C; c.r *= place.r; c.g *= place.g; c.b *= place.b;
+                c.a *= tex.Anim ? Mathf.Clamp01((1f - t) * 4f) : 1f - t * t;
+                float ease = 1f - (1f - t) * (1f - t), s = Mathf.Lerp(p.S0, p.S1, ease);
+                switch (p.Shape)
+                {
+                    case Shape.Puff:
+                        if (p.Streak > 0f) { float v = v3.magnitude; if (v > 0.01f) mesh.Streak(at, v3 / v, s * p.Streak, s, f, tex.AlongV, c); }
+                        else if (p.Floor != Vector4.zero) mesh.Cloud(at, s, p.Rot, f, c, p.Floor);
+                        else mesh.Billboard(at, s, p.Rot, f, c);
+                        break;
+                    case Shape.Plume: { float len = p.Length * s; mesh.Plume(at + axis * len, axis, len, s, f, c, lit); break; }
+                    case Shape.Ring: mesh.Flat(at, axis, s, p.Rot, f, c); break;
+                    case Shape.Shell: { var d = Quaternion.AngleAxis((Time.time - p.Born) * 900f, axis) * Vector3.Cross(axis, Vector3.up).normalized; c.a = p.C.a * Mathf.Clamp01((1f - t) * 6f); mesh.Streak(at + d * (p.Length * 0.5f), d, p.Length, p.S0, f, true, c); break; }
+                    case Shape.Bullet:
+                    {
+                        float head = (Time.time - p.Born) * p.Speed, tail = Mathf.Max(0f, head - p.Length); head = Mathf.Min(head, p.Dist);
+                        c.a = p.C.a; if (head > tail) mesh.Beam(at + axis * tail, at + axis * head, p.S0, p.S0, 0f, 1f, 1f, 1f, f, c);
+                        break;
+                    }
+                    case Shape.Ball: c.a = p.C.a; mesh.Billboard(at + axis * Mathf.Min(p.Dist, (Time.time - p.Born) * p.Speed), p.S0, p.Rot + t * 5f, f, c); break;
+                    default:
+                    {
+                        // smoke hanging along the shot's way, a ray, or lightning that jumps from shape to shape
+                        float to = p.Speed > 0f ? Mathf.Min(p.Dist, (Time.time - p.Born) * p.Speed) : p.Dist;
+                        if (p.Shape == Shape.Arc) f = tex.Frame((int)(Time.time * 24f + p.Rot * 7f) % tex.Frames);
+                        int n = Mathf.Clamp((int)(to / 5f), 1, 20); float tile = p.Length > 0f && tex.Frames == 1 ? to / p.Length : 1f;
+                        for (int k = 0; k < n; k++)
+                        {
+                            float a = k / (float)n, b = (k + 1) / (float)n;
+                            mesh.Beam(at + axis * (to * a), at + axis * (to * b), s, s, tile * a, tile * b, 1f, 1f, f, c);
+                        }
+                        break;
+                    }
+                }
             }
             mesh.End();
-            if (live.Count == 0 && !Hold) Destroy(gameObject);
         }
         void OnDestroy() { mesh?.Destroy(); }
     }
@@ -643,7 +822,7 @@ namespace TitusDropsIn
             {
                 // the ground bursts along its run
                 nextPuff = Time.time + 0.045f;
-                if (!wave) { wave = Puffs.Make(look.Hit, look.Hit.Glow(r.Bright)); wave.Hold = true; }
+                if (!wave) { wave = Puffs.Make(look.Hit, look.Hit.Glow(r.Bright)); }
                 Vector3 off = Vector3.Cross(Vector3.up, dir) * UnityEngine.Random.Range(-0.8f, 0.8f);
                 wave.Add(new Puffs.P { At = p + off, V = Vector3.up * UnityEngine.Random.Range(2f, 5f), Life = r.HitTime, S0 = r.HitSize * 0.35f, S1 = r.HitSize, Rot = UnityEngine.Random.value * 6.28f, Fall = 6f, C = look.HitC });
             }
@@ -655,7 +834,6 @@ namespace TitusDropsIn
             trail?.Release(); trail = null;
             foreach (var v in flight) v.Stop(0.08f);
             flight.Clear();
-            if (wave) { wave.Hold = false; wave = null; }
         }
         void OnDestroy() { End(); core?.Destroy(); glow?.Destroy(); }
     }
@@ -673,6 +851,7 @@ namespace TitusDropsIn
             if (l == null) return;
             var r = l.Row; l.Hits++;
             Vector3 at = transform.position, n = transform.forward;
+            if (l.HitWar != null) WarFx.Spawn(l.HitWar, at, r.HitSize, l.HitWar == "FRAG_BLAST" ? Vector3.zero : n);
             if (l.Hit != null)
             {
                 var p = Puffs.Make(l.Hit, l.Hit.Glow(r.Bright));
@@ -680,7 +859,7 @@ namespace TitusDropsIn
                 if (r.HitSize > 3f) for (int i = 0; i < 4; i++)
                     p.Add(new Puffs.P { At = at + UnityEngine.Random.insideUnitSphere * r.HitSize * 0.22f, V = UnityEngine.Random.onUnitSphere * 2f, Life = r.HitTime * UnityEngine.Random.Range(0.7f, 1.3f), S0 = r.HitSize * 0.2f, S1 = r.HitSize * 0.6f, Rot = UnityEngine.Random.value * 6.28f, C = l.HitC });
             }
-            if (l.Glow != null)
+            if (l.Glow != null && l.HitWar == null)
             {
                 var g = Puffs.Make(l.Glow, l.Glow.Glow(r.Bright));
                 g.Add(new Puffs.P { At = at + n * 0.1f, Life = 0.12f, S0 = r.HitSize * 1.4f, S1 = r.HitSize * 0.8f, C = l.GlowC });
@@ -733,7 +912,7 @@ namespace TitusDropsIn
             look = Projectiles.Get(Key);
             if (look == null) return;
             var r = look.Row;
-            if (r.Kind == "jet" && look.Core != null) { jet = Puffs.Make(look.Core, look.Core.Glow(r.Bright)); jet.Hold = true; }
+            if (r.Kind == "jet" && look.Core != null) { jet = Puffs.Make(look.Core, look.Core.Glow(r.Bright)); }
             if (r.Kind == "beam" && look.Core != null) ray = new FxMesh(look.Core.Glow(r.Bright));
             if (look.Glow != null) glow = new FxMesh(look.Glow.Glow(r.Bright));
         }
@@ -778,7 +957,7 @@ namespace TitusDropsIn
                 glow.End();
             }
         }
-        void OnDestroy() { if (jet) jet.Hold = false; ray?.Destroy(); glow?.Destroy(); }
+        void OnDestroy() { ray?.Destroy(); glow?.Destroy(); }
     }
 
     public sealed class Vanish : MonoBehaviour { void Start() { Destroy(gameObject, 0.1f); } }
@@ -803,12 +982,13 @@ namespace TitusDropsIn
             ["EntityStates.LemurianBruiserMonster.Flamebreath.FixedUpdate"] = ("flame", new[] { ("flamethrowerEffectPrefab", As.Stream), ("impactEffectPrefab", As.Hit), ("startAttackSoundString", As.Quiet) }),
             ["EntityStates.LemurianBruiserMonster.Flamebreath.OnExit"] = ("flame", new[] { ("endAttackSoundString", As.Quiet) }),
             ["EntityStates.GolemMonster.ChargeLaser.OnEnter"] = ("main", new[] { ("effectPrefab", As.Charge), ("laserPrefab", As.Line), ("attackSoundString", As.Quiet) }),
+            ["EntityStates.TitanMonster.FireFist.OnEnter"] = ("laser", new[] { ("chargeEffectPrefab", As.Charge) }),
             ["EntityStates.TitanMonster.ChargeMegaLaser.OnEnter"] = ("laser", new[] { ("effectPrefab", As.Charge), ("laserPrefab", As.Line), ("chargeAttackSoundString", As.Quiet) }),
             ["EntityStates.TitanMonster.FireMegaLaser.OnEnter"] = ("laser", new[] { ("effectPrefab", As.None), ("hitEffectPrefab", As.Hit), ("laserPrefab", As.Stream), ("playAttackSoundString", As.Quiet), ("playLoopSoundString", As.Quiet) }),
             ["EntityStates.TitanMonster.FireMegaLaser.OnExit"] = ("laser", new[] { ("stopLoopSoundString", As.Quiet) }),
             ["EntityStates.GreaterWispMonster.ChargeCannons.OnEnter"] = ("main", new[] { ("effectPrefab", As.Charge), ("attackString", As.Quiet) }),
             ["EntityStates.GreaterWispMonster.FireCannons.OnEnter"] = ("main", new[] { ("effectPrefab", As.None) }),
-            ["EntityStates.ImpBossMonster.FireVoidspikes.OnEnter"] = ("main", new[] { ("enterSoundString", As.Quiet) }),
+            ["EntityStates.ImpBossMonster.FireVoidspikes.OnEnter"] = ("main", new[] { ("enterSoundString", As.Quiet), ("hitEffectPrefab", As.Nothing) }),
             ["EntityStates.ImpBossMonster.FireVoidspikes.FixedUpdate"] = ("main", new[] { ("swipeEffectPrefab", As.Nothing), ("attackSoundString", As.Quiet) }),
             ["EntityStates.VagrantMonster.ChargeTrackingBomb.OnEnter"] = ("bomb", new[] { ("chargingEffectPrefab", As.Charge), ("chargingSoundString", As.Quiet) }),
             ["EntityStates.VagrantMonster.FireTrackingBomb.OnEnter"] = ("bomb", new[] { ("muzzleEffectPrefab", As.Nothing), ("fireBombSoundString", As.Quiet) }),
@@ -933,10 +1113,12 @@ namespace TitusDropsIn
     {
         static readonly AccessTools.FieldRef<EntityStates.LemurianBruiserMonster.Flamebreath, float> tick = AccessTools.FieldRefAccess<EntityStates.LemurianBruiserMonster.Flamebreath, float>("tickDamageCoefficient");
 
-        static bool Prefix(EntityStates.LemurianBruiserMonster.Flamebreath __instance)
+        static bool Prefix(EntityStates.LemurianBruiserMonster.Flamebreath __instance, out float __state)
         {
+            __state = EntityStates.LemurianBruiserMonster.Flamebreath.ignitePercentChance;
             var body = __instance.outer ? __instance.outer.commonComponents.characterBody : null;
             var l = Projectiles.Of(body, "flame");
+            if (l != null && l.Row.Enemy == "WARRIOR") EntityStates.LemurianBruiserMonster.Flamebreath.ignitePercentChance = 0f;   // venom does not set fire as flames do
             if (l == null || !l.Shot) return true;
             if (!Util.HasEffectiveAuthority(body.gameObject)) return false;
             int every = Mathf.Max(1, (int)l.Row.Every);
@@ -945,6 +1127,144 @@ namespace TitusDropsIn
             Vector3 from = muzzle ? muzzle.position : body.aimOrigin;
             Projectiles.Fire(l, body, muzzle, from, Projectiles.Aim(body, from), body.damage * tick(__instance) * every, EntityStates.LemurianBruiserMonster.Flamebreath.force);
             return false;
+        }
+
+        static void Finalizer(float __state) => EntityStates.LemurianBruiserMonster.Flamebreath.ignitePercentChance = __state;
+    }
+    /// <summary>
+    /// What a base monster shows of its own blows (a Lemurian's bite, an Imp's claws and void steps, a Golem's glowing fists, a Beetle
+    /// Guard's spikes) when one of our enemies stands in its place: a warrior's leap raises dust and his slam breaks the ground, a daemon
+    /// steps out of a rift, a sorcerer or a Warp Spider out of a teleporter's lightning, and the blood and sparks of a blow are the
+    /// enemy's own (src/EnemyVoice.cs).
+    /// </summary>
+    [HarmonyPatch]
+    static class StockBlowsPatch
+    {
+        static readonly HashSet<string> daemons = new HashSet<string> { "CSM_BLOODLETTER" };
+        static readonly HashSet<string> psykers = new HashSet<string> { "TERMINATOR_SORCERER", "LESSER_SORCERER", "LORD_OF_CHANGE", "CSM_SORCERER", "ELD_FARSEER", "ELD_WARLOCK", "ELD_WARP_SPIDER" };
+
+        // s: a champion's slam, m: a warrior's, d: how it arrives, n: an effect with nothing in it, b: a blank that waits to be removed, g: gore, 0: none, q: no sound
+        static readonly Dictionary<string, (string field, char with)[]> map = new Dictionary<string, (string, char)[]>
+        {
+            ["EntityStates.ImpBossMonster.GroundPound.OnEnter"] = new[] { ("initialAttackSoundString", 'q') },
+            ["EntityStates.ImpBossMonster.GroundPound.FixedUpdate"] = new[] { ("slamEffectPrefab", 's'), ("swipeEffectPrefab", 'n') },
+            ["EntityStates.ImpBossMonster.BlinkState.OnEnter"] = new[] { ("blinkPrefab", 'd'), ("blinkDestinationPrefab", '0'), ("destealthMaterial", '0'), ("beginSoundString", 'q'), ("endSoundString", 'q') },
+            ["EntityStates.ImpBossMonster.SpawnState.OnEnter"] = new[] { ("spawnEffectPrefab", 'd'), ("destealthMaterial", '0'), ("spawnSoundString", 'q') },
+            ["EntityStates.ImpBossMonster.DeathState.OnEnter"] = new[] { ("initialEffect", 'n') },
+            ["EntityStates.ImpBossMonster.DeathState.FixedUpdate"] = new[] { ("deathEffect", 'd') },
+            ["EntityStates.ImpMonster.SpawnState.OnEnter"] = new[] { ("spawnEffectPrefab", 'd'), ("spawnSoundString", 'q') },
+            ["EntityStates.ImpMonster.BlinkState.OnEnter"] = new[] { ("blinkPrefab", 'd'), ("beginSoundString", 'q') },
+            ["EntityStates.ImpMonster.BlinkState.OnExit"] = new[] { ("blinkPrefab", 'd'), ("destealthMaterial", '0'), ("endSoundString", 'q') },
+            ["EntityStates.ImpMonster.DoubleSlash.OnEnter"] = new[] { ("hitEffectPrefab", 'n'), ("enterSoundString", 'q') },
+            ["EntityStates.ImpMonster.DoubleSlash.HandleSlash"] = new[] { ("swipeEffectPrefab", 'n'), ("slashSoundString", 'q') },
+            ["EntityStates.ImpMonster.DeathState.OnEnter"] = new[] { ("initialEffect", 'n') },
+            ["EntityStates.ImpMonster.DeathState.FixedUpdate"] = new[] { ("deathEffect", 'n') },
+            ["EntityStates.LemurianMonster.Bite.OnEnter"] = new[] { ("hitEffectPrefab", 'n'), ("attackString", 'q') },
+            ["EntityStates.LemurianMonster.Bite.FixedUpdate"] = new[] { ("biteEffectPrefab", 'n') },
+            ["EntityStates.LemurianBruiserMonster.SpawnState.OnEnter"] = new[] { ("spawnEffectPrefab", 'd'), ("spawnSoundString", 'q') },
+            ["EntityStates.BeetleMonster.HeadbuttState.OnEnter"] = new[] { ("hitEffectPrefab", 'n'), ("attackSoundString", 'q') },
+            ["EntityStates.BeetleGuardMonster.GroundSlam.OnEnter"] = new[] { ("chargeEffectPrefab", 'b'), ("hitEffectPrefab", 'n'), ("initialAttackSoundString", 'q') },
+            ["EntityStates.BeetleGuardMonster.GroundSlam.FixedUpdate"] = new[] { ("slamEffectPrefab", 'm') },
+            ["EntityStates.GolemMonster.DeathState.OnEnter"] = new[] { ("initialDeathExplosionPrefab", 'n') },
+            ["EntityStates.TitanMonster.SpawnState.OnEnter"] = new[] { ("burrowPrefab", 'd'), ("spawnSoundString", 'q') },
+            ["EntityStates.TitanMonster.FireFist.FixedUpdate"] = new[] { ("fireEffectPrefab", 'n') },
+            ["EntityStates.TitanMonster.DeathState.OnEnter"] = new[] { ("initialEffect", 'n') },
+            ["EntityStates.VagrantMonster.SpawnState.OnEnter"] = new[] { ("spawnEffectPrefab", 'd'), ("spawnSoundString", 'q') },
+            ["EntityStates.JellyfishMonster.DeathState.CreateDeathEffects"] = new[] { ("enterEffectPrefab", 'g') },
+            ["EntityStates.VagrantMonster.DeathState.OnEnter"] = new[] { ("initialExplosion", 's'), ("deathString", 'q') },
+        };
+        static readonly Dictionary<MethodBase, (FieldInfo f, char with)[]> plans = new Dictionary<MethodBase, (FieldInfo, char)[]>();
+
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            var asm = typeof(EntityState).Assembly;
+            const BindingFlags all = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+            foreach (var kv in map)
+            {
+                int dot = kv.Key.LastIndexOf('.');
+                var type = asm.GetType(kv.Key.Substring(0, dot));
+                var method = type?.GetMethod(kv.Key.Substring(dot + 1), all | BindingFlags.DeclaredOnly);
+                if (method == null) { Plugin.Log.LogWarning("projectiles: Risk of Rain 2 has no " + kv.Key); continue; }
+                var fields = new List<(FieldInfo, char)>();
+                foreach (var (name, with) in kv.Value)
+                {
+                    var f = type.GetField(name, all);
+                    if (f != null) fields.Add((f, with)); else Plugin.Log.LogWarning($"projectiles: {type.Name} has no {name}");
+                }
+                plans[method] = fields.ToArray();
+                yield return method;
+            }
+        }
+
+        static readonly Dictionary<GameObject, RoR2.AsyncManagement.EntityStateGameObject> wrapped = new Dictionary<GameObject, RoR2.AsyncManagement.EntityStateGameObject>();
+        /// <summary>An effect as the field wants it (some states hold theirs in a loader of the game's).</summary>
+        static object For(FieldInfo f, GameObject fx)
+        {
+            if (f.FieldType != typeof(RoR2.AsyncManagement.EntityStateGameObject)) return fx;
+            if (!fx) return null;
+            if (!wrapped.TryGetValue(fx, out var w)) { w = new RoR2.AsyncManagement.EntityStateGameObject(); w.SetDirectRef(fx, true); wrapped[fx] = w; }
+            return w;
+        }
+
+        static void Prefix(EntityState __instance, MethodBase __originalMethod, out List<(FieldInfo f, object was)> __state)
+        {
+            __state = null;
+            try
+            {
+                var body = __instance.outer ? __instance.outer.commonComponents.characterBody : null;
+                var kind = body ? Tyranids.Of(body.bodyIndex) : null;
+                if (kind == null || !plans.TryGetValue(__originalMethod, out var plan)) return;
+                string id = kind.Row.Id;
+                __state = new List<(FieldInfo, object)>(plan.Length);
+                foreach (var (f, with) in plan)
+                {
+                    object v;
+                    if (with == 'q') v = "";
+                    else
+                    {
+                        var fx = with == '0' ? null : with == 'b' ? Projectiles.Blank : with == 'n' ? Projectiles.Nothing
+                            : with == 's' ? WarFx.Get("SLAM_CHAMPION") : with == 'm' ? WarFx.Get("SLAM_WARRIOR") : with == 'g' ? WarFx.Get("GORE_HIT")
+                            : WarFx.Get(daemons.Contains(id) ? "WARP_RIFT" : psykers.Contains(id) ? "TELEPORT" : "DUST");
+                        if (!fx && with != '0') fx = Projectiles.Nothing;
+                        v = For(f, fx);
+                    }
+                    if (f.IsStatic) __state.Add((f, f.GetValue(null)));
+                    f.SetValue(f.IsStatic ? null : (object)__instance, v);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("blow effects: " + e.Message); }
+        }
+
+        static void Finalizer(List<(FieldInfo f, object was)> __state)
+        {
+            if (__state == null) return;
+            foreach (var (f, was) in __state) f.SetValue(null, was);
+        }
+    }
+
+    /// <summary>A Golem's clap: the light it gathers in its fists is a Golem's (the game loads it by name inside the state), and where our
+    /// great walkers bring a fist down the ground breaks.</summary>
+    [HarmonyPatch(typeof(EntityStates.GolemMonster.ClapState))]
+    static class ClapPatch
+    {
+        static readonly HashSet<string> heavy = new HashSet<string> { "ELD_WRAITHLORD", "ELD_WRAITHGUARD", "CSM_DREADNOUGHT", "HELBRUTE" };
+        static readonly MethodInfo clear = AccessTools.Method(typeof(EntityStates.GolemMonster.ClapState), "DestroyChargeEffects");
+        static readonly AccessTools.FieldRef<EntityStates.GolemMonster.ClapState, bool> done = AccessTools.FieldRefAccess<EntityStates.GolemMonster.ClapState, bool>("hasAttacked");
+        static Tyranids.Built Kind(EntityState s) { var b = s.outer ? s.outer.commonComponents.characterBody : null; return b ? Tyranids.Of(b.bodyIndex) : null; }
+
+        [HarmonyPostfix, HarmonyPatch("OnEnter")]
+        static void Enter(EntityStates.GolemMonster.ClapState __instance) { if (Kind(__instance) != null) clear?.Invoke(__instance, null); }
+        [HarmonyPrefix, HarmonyPatch("FixedUpdate")]
+        static void Before(EntityStates.GolemMonster.ClapState __instance, out bool __state) => __state = done(__instance);
+        [HarmonyPostfix, HarmonyPatch("FixedUpdate")]
+        static void After(EntityStates.GolemMonster.ClapState __instance, bool __state)
+        {
+            if (__state || !done(__instance)) return;
+            var kind = Kind(__instance);
+            if (kind == null || !heavy.Contains(kind.Row.Id)) return;
+            var body = __instance.outer.commonComponents.characterBody;
+            var dir = body.characterDirection ? body.characterDirection.forward : body.transform.forward;
+            WarFx.Spawn("SLAM_WARRIOR", body.footPosition + dir * (body.radius + 1.2f));
         }
     }
 }

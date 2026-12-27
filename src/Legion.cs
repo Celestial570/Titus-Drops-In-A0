@@ -69,6 +69,7 @@ namespace TitusDropsIn
 
         static void StatsPostfix(CharacterBody __instance)
         {
+            Rally.Stats(__instance, setAttackSpeed, setMove);
             var l = Of(__instance);
             if (l == null) return;
             float d0 = __instance.damage, a0 = __instance.armor, m0 = __instance.moveSpeed, s0 = __instance.attackSpeed, c0 = __instance.crit;
@@ -134,7 +135,9 @@ namespace TitusDropsIn
             var l = Of(body);
             if (l == null || !NetworkServer.active) return;
             if (l.RollCloak > 0f) { body.AddTimedBuff(RoR2Content.Buffs.Cloak, l.RollCloak); body.AddTimedBuff(RoR2Content.Buffs.CloakSpeed, l.RollCloak); Count("rollCloak"); }
-            if (l.RollStrikeMul != 1f) rollStrike[body] = Time.time + 4f;
+            if (l.RollStrikeMul == 1f) return;
+            foreach (var gone in rollStrike.Keys.Where(k => !k).ToList()) rollStrike.Remove(gone);   // (bodies of earlier stages)
+            rollStrike[body] = Time.time + 4f;
         }
 
         /// <summary>Execution: the legion's armour multiplier.</summary>

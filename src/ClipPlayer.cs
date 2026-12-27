@@ -182,7 +182,6 @@ namespace TitusDropsIn
         Track aim;
         public bool Aiming, SteadyUpper;
         public float AimWeight => aim != null ? aim.Weight : 0f;
-        public float HoldWeight => hold != null ? hold.Weight : 0f;
         Transform centreT; Quaternion centreBind = Quaternion.identity;
         // a stance's upper-body hold under the aim (the heavy plasma incinerator at the hip: the shared heavy runs hold a different gun)
         Track hold; bool holdOn;
@@ -192,13 +191,9 @@ namespace TitusDropsIn
         public string CurrentFull => full != null && !full.Ending ? full.B.Clip.Name : null;
         /// <summary>The upper-body action on screen now, fading out or not (null when none).</summary>
         public string UpperClip => upper != null ? upper.B.Clip.Name : null;
-        public bool ActionActive => upper != null || full != null || fadingFull.Count > 0 || fadingUpper.Count > 0;
         /// <summary>Called at the end of every LateUpdate, once the pose for the frame is set.</summary>
         public Action AfterPose;
-        public float FullTime => full != null ? full.Time : 0f;
         float lastRunRate;
-        /// <summary>The run's playback rate now, and the ground speed (m/s) its blended clips cover at rate 1.</summary>
-        public float RunRate => lastRunRate;
         public float RunRef { get; private set; }
         /// <summary>Test mode: what the player is blending this frame.</summary>
         public string State()

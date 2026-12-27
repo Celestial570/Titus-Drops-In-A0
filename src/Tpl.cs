@@ -52,7 +52,6 @@ namespace TitusDropsIn
         public int UvTile = 1;
         public Dictionary<string, object> Material;
         public string Texture => Material != null && Material.TryGetValue("shadingMtl_Tex", out var v) ? v as string ?? "" : "";
-        public string SubMaterial => Material != null && Material.TryGetValue("shadingMtl_Mtl", out var v) ? v as string ?? "" : "";
     }
 
     /// <summary>Space Marine 2 .tpl model: object tree, skin, geometry streams (own implementation of the format).</summary>
@@ -66,16 +65,33 @@ namespace TitusDropsIn
         public TplStream[] Streams = Array.Empty<TplStream>();
         public TplGeom[] Geoms = Array.Empty<TplGeom>();
         public TplSplit[] Splits = Array.Empty<TplSplit>();
-        public byte[] Data;                       // .tpl_data
+        byte[] data; string dataFile;             // .tpl_data: whole, or (a great one) read part by part
 
         const ulong HAS_XFORM = 1UL << 3, HAS_BONEIDS = 1UL << 9, HAS_UVSCALE = 1UL << 30;
 
         public static Tpl Load(string name)
         {
+            using var lap = Lap.Of("SM2 models");
+            // the skins and armour pieces open the same few great models again and again: kept for as long as there is memory to spare
+            lock (kept) if (kept.TryGetValue(name, out var weak) && weak.TryGetTarget(out var had)) return latest = had;
             var t = Parse(Sm2Files.Read($"tpl/{name}.tpl/{name}.tpl"));
-            t.Data = Sm2Files.Read($"tpl/{name}.tpl/{name}.tpl_data");
-            return t;
+            // the armour-customisation models hold half a gigabyte each, of which one look wears a few megabytes: only those are read
+            string file = $"tpl/{name}.tpl/{name}.tpl_data";
+            if (Sm2Files.StoredLength(file) > 32L << 20) t.dataFile = file; else t.data = Sm2Files.Read(file);
+            lock (kept) kept[name] = new WeakReference<Tpl>(t);
+            return latest = t;
         }
+        /// <summary>A run of the geometry's bytes: an array, and where in it the run begins.</summary>
+        byte[] Bytes(long at, long count, out int from)
+        {
+            if (dataFile == null) { from = (int)at; return data; }
+            from = 0;
+            return Sm2Files.ReadRange(dataFile, at, count);
+        }
+        static Tpl latest;   // (this one is held on to until the next is opened)
+        /// <summary>Loading is over: no model file stays in memory.</summary>
+        public static void Forget() { lock (kept) { latest = null; kept.Clear(); } }
+        static readonly Dictionary<string, WeakReference<Tpl>> kept = new Dictionary<string, WeakReference<Tpl>>(StringComparer.Ordinal);
 
         public static Tpl Parse(byte[] b)
         {
@@ -348,16 +364,15 @@ namespace TitusDropsIn
             bool wide = A.WideBones;
             var seen = new bool[65536];
             long ao = A.Offset + g.Refs[0].offset + (long)s.V0 * A.Stride;
+            var D = Bytes(ao, (long)s.NV * A.Stride, out int from);
             for (int v = 0; v < s.NV; v++)
                 for (int k = 0; k < 4; k++)
                 {
-                    long at = ao + (long)v * A.Stride + 12;
-                    int b = wide ? BitConverter.ToUInt16(Data, (int)(at + 2 * k)) : Data[at + k];
+                    int at = from + v * A.Stride + 12;
+                    int b = wide ? BitConverter.ToUInt16(D, at + 2 * k) : D[at + k];
                     if (!seen[b]) { seen[b] = true; yield return b; }
                 }
         }
-
-        public string ObjName(int i) => i >= 0 && i < Objects.Length ? Objects[i].Name : "";
 
         /// <summary>One split decoded: model-space positions (SM2 axes), uv, skin.</summary>
         public void Decode(TplSplit s, out float[] pos, out float[] uv, out int[] tris, out byte[] w3, out int[] bones)
@@ -375,11 +390,12 @@ namespace TitusDropsIn
             bool skinned = A.Skinned, wide = A.WideBones;
             float[] W = !skinned && MatWorld != null && s.Owner < MatWorld.Length ? MatWorld[s.Owner] : null;
             w3 = skinned ? new byte[s.NV * 3] : null; bones = skinned ? new int[s.NV * 4] : null;
+            byte[] Da = Bytes(ao, (long)s.NV * A.Stride, out int a0), Db = Bytes(bo, (long)s.NV * B.Stride, out int b0), Di = Bytes(io, s.NF * 6L, out int i0);
             for (int v = 0; v < s.NV; v++)
             {
-                long a = ao + (long)v * A.Stride;
+                int a = a0 + v * A.Stride;
                 for (int k = 0; k < 3; k++)
-                    pos[v * 3 + k] = BitConverter.ToInt16(Data, (int)(a + 2 * k)) / 32767f * s.PosScale[k] + s.PosOff[k];
+                    pos[v * 3 + k] = BitConverter.ToInt16(Da, a + 2 * k) / 32767f * s.PosScale[k] + s.PosOff[k];
                 if (W != null)
                 {
                     // rigid parts are stored in their object's own space: row-vector bind transform to model space
@@ -390,18 +406,18 @@ namespace TitusDropsIn
                 }
                 if (skinned)
                 {
-                    w3[v * 3] = Data[a + 8]; w3[v * 3 + 1] = Data[a + 9]; w3[v * 3 + 2] = Data[a + 10];
-                    for (int k = 0; k < 4; k++) bones[v * 4 + k] = wide ? BitConverter.ToUInt16(Data, (int)(a + 12 + 2 * k)) : Data[a + 12 + k];
+                    w3[v * 3] = Da[a + 8]; w3[v * 3 + 1] = Da[a + 9]; w3[v * 3 + 2] = Da[a + 10];
+                    for (int k = 0; k < 4; k++) bones[v * 4 + k] = wide ? BitConverter.ToUInt16(Da, a + 12 + 2 * k) : Da[a + 12 + k];
                 }
-                long bb = bo + (long)v * B.Stride;
+                int bb = b0 + v * B.Stride;
                 if (uvOff + 4 <= B.Stride)
                 {
-                    uv[v * 2] = BitConverter.ToUInt16(Data, (int)(bb + uvOff)) / 32768f * s.UvTile;
-                    uv[v * 2 + 1] = BitConverter.ToUInt16(Data, (int)(bb + uvOff + 2)) / 32768f * s.UvTile;
+                    uv[v * 2] = BitConverter.ToUInt16(Db, bb + uvOff) / 32768f * s.UvTile;
+                    uv[v * 2 + 1] = BitConverter.ToUInt16(Db, bb + uvOff + 2) / 32768f * s.UvTile;
                 }
             }
             tris = new int[s.NF * 3];
-            for (int f = 0; f < s.NF * 3; f++) tris[f] = BitConverter.ToUInt16(Data, (int)(io + 2 * f)) - s.V0;
+            for (int f = 0; f < s.NF * 3; f++) tris[f] = BitConverter.ToUInt16(Di, i0 + 2 * f) - s.V0;
         }
     }
 }

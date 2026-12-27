@@ -1,0 +1,109 @@
+{
+ "about": "What the allies who are not of Titus's own squad say, in their own voices: the Dawn of War II heroes and Terminators from Dawn of War II (their multiplayer and campaign lines), Marneus Calgar and the Dreadnoughts from Space Marine 2. id = the body; each column a sounds row (none: silent).",
+ "columns": [
+  "id",
+  "called",
+  "attack",
+  "kill",
+  "hurt",
+  "death"
+ ],
+ "rows": [
+  {
+   "id": "DOW2HeroANGELOSBody",
+   "called": "ANGELOS_VO_CALLED",
+   "attack": "ANGELOS_VO_ATTACK",
+   "kill": "ANGELOS_VO_KILL",
+   "hurt": "ANGELOS_VO_HURT",
+   "death": "ANGELOS_VO_DOWN"
+  },
+  {
+   "id": "DOW2HeroAVITUSBody",
+   "called": "AVITUS_VO_CALLED",
+   "attack": "AVITUS_VO_ATTACK",
+   "kill": "AVITUS_VO_KILL",
+   "hurt": "AVITUS_VO_HURT",
+   "death": "AVITUS_VO_DOWN"
+  },
+  {
+   "id": "DOW2HeroMARTELLUSBody",
+   "called": "MARTELLUS_VO_CALLED",
+   "attack": "MARTELLUS_VO_ATTACK",
+   "kill": "MARTELLUS_VO_KILL",
+   "hurt": "MARTELLUS_VO_HURT",
+   "death": "MARTELLUS_VO_DOWN"
+  },
+  {
+   "id": "DOW2HeroDIOMEDESBody",
+   "called": "DIOMEDES_VO_CALLED",
+   "attack": "DIOMEDES_VO_ATTACK",
+   "kill": "DIOMEDES_VO_KILL",
+   "hurt": "DIOMEDES_VO_HURT",
+   "death": "DIOMEDES_VO_DOWN"
+  },
+  {
+   "id": "DOW2HeroORIONBody",
+   "called": "ORION_VO_CALLED",
+   "attack": "ORION_VO_ATTACK",
+   "kill": "ORION_VO_KILL",
+   "hurt": "ORION_VO_HURT",
+   "death": "ORION_VO_DOWN"
+  },
+  {
+   "id": "Dow2TerminatorBody",
+   "called": "TERM_VO_CALLED",
+   "attack": "TERM_VO_ATTACK",
+   "kill": "TERM_VO_KILL",
+   "hurt": "TERM_VO_HURT",
+   "death": "TERM_VO_DOWN"
+  },
+  {
+   "id": "Dow2SquadHEAVYBody",
+   "called": "TERM_VO_CALLED",
+   "attack": "TERM_VO_ATTACK",
+   "kill": "TERM_VO_KILL",
+   "hurt": "TERM_VO_HURT",
+   "death": "TERM_VO_DOWN"
+  },
+  {
+   "id": "Dow2SquadASSAULTBody",
+   "called": "TERM_VO_CALLED",
+   "attack": "TERM_VO_ATTACK",
+   "kill": "TERM_VO_KILL",
+   "hurt": "TERM_VO_HURT",
+   "death": "TERM_VO_DOWN"
+  },
+  {
+   "id": "Dow2SquadCLAWSBody",
+   "called": "TERM_VO_CALLED",
+   "attack": "TERM_VO_ATTACK",
+   "kill": "TERM_VO_KILL",
+   "hurt": "TERM_VO_HURT",
+   "death": "TERM_VO_DOWN"
+  },
+  {
+   "id": "SM2CalgarBody",
+   "called": "CALGAR_VO_CALLED",
+   "attack": "CALGAR_VO_ATTACK",
+   "kill": "none",
+   "hurt": "none",
+   "death": "none"
+  },
+  {
+   "id": "SM2DreadnoughtBody",
+   "called": "DREAD_VO_CALLED",
+   "attack": "DREAD_VO_ATTACK",
+   "kill": "DREAD_VO_KILL",
+   "hurt": "DREAD_VO_HURT",
+   "death": "none"
+  },
+  {
+   "id": "SM2VenerableDreadnoughtBody",
+   "called": "DREAD_VO_CALLED",
+   "attack": "DREAD_VO_ATTACK",
+   "kill": "DREAD_VO_KILL",
+   "hurt": "DREAD_VO_HURT",
+   "death": "none"
+  }
+ ]
+}

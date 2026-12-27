@@ -1,5 +1,5 @@
 {
- "about": "Titus's armour pieces for the Customize Titus menu, one row per option (each slot's first choice is always his own piece). source sm2: built from an SM2 armour-customisation model (roots = its object groups, bound bone-for-bone to his skeleton); yieldRoots hide when the yieldTo slot is customised too. source dow2: a rigid piece cut from a DoW II wargear model (the triangles whose strongest bone is in bones), fitted (fit: height|box|back|bone|pad|follow, against fitTo: slot = his own piece, or an option id) and bound to his SM2 bone. keepBase: worn on top of his own piece. Every row passed the offline fit check (research notes in the README).",
+ "about": "Titus's armour pieces for the Customize Titus menu, one row per option (each slot's first choice is always his own piece). source sm2: built from an SM2 armour-customisation model (roots = its object groups, bound bone-for-bone to his skeleton); yieldRoots hide when the yieldTo slot is customised too. source dow2: a rigid piece cut from a DoW II wargear model (the triangles whose strongest bone is in bones), fitted (fit: height|box|back|bone|pad|follow, against fitTo: slot = his own piece, or an option id) and bound to his SM2 bone. keepBase: worn on top of his own piece. Every row passed the offline fit check (research notes in the README). dow2Field: what the DoW II second team colour becomes: legion = the legion's second colour, plate = the armour's own (a shoulder pad in chapter colour, trimmed in the second), whole = the armour's own, trim and all (a backpack), sergeant = the Codex sergeant's red on the Ultramarines' own look.",
  "columns": [
   "id",
   "slot",
@@ -16,6 +16,7 @@
   "fitTo",
   "fitScale",
   "offset",
+  "dow2Field",
   "keepBase",
   "enabled",
   "order",
@@ -42,6 +43,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 0,
@@ -67,6 +69,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 10,
@@ -92,6 +95,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 20,
@@ -117,6 +121,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 30,
@@ -142,6 +147,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 40,
@@ -167,6 +173,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 50,
@@ -192,6 +199,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 60,
@@ -217,6 +225,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 70,
@@ -242,6 +251,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 80,
@@ -267,6 +277,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 90,
@@ -292,6 +303,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 100,
@@ -317,6 +329,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 110,
@@ -342,6 +355,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 120,
@@ -367,6 +381,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 130,
@@ -392,6 +407,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 140,
@@ -417,6 +433,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 150,
@@ -442,6 +459,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 160,
@@ -467,6 +485,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 170,
@@ -492,6 +511,7 @@
     0,
     0
    ],
+   "dow2Field": "sergeant",
    "keepBase": false,
    "enabled": true,
    "order": 180,
@@ -517,6 +537,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 190,
@@ -542,6 +563,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 200,
@@ -567,6 +589,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 210,
@@ -592,6 +615,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 220,
@@ -617,6 +641,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 230,
@@ -642,6 +667,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 240,
@@ -667,6 +693,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 250,
@@ -692,6 +719,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 260,
@@ -717,6 +745,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 270,
@@ -742,6 +771,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 280,
@@ -767,6 +797,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 290,
@@ -792,6 +823,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 300,
@@ -817,6 +849,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 310,
@@ -842,6 +875,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 320,
@@ -867,6 +901,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 330,
@@ -892,6 +927,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 340,
@@ -917,6 +953,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 350,
@@ -942,6 +979,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 360,
@@ -967,6 +1005,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 370,
@@ -992,6 +1031,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 380,
@@ -1017,6 +1057,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 390,
@@ -1042,6 +1083,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 400,
@@ -1067,6 +1109,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 410,
@@ -1092,6 +1135,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 420,
@@ -1117,6 +1161,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 430,
@@ -1142,6 +1187,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 440,
@@ -1167,6 +1213,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 450,
@@ -1192,6 +1239,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 460,
@@ -1217,6 +1265,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 470,
@@ -1242,6 +1291,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 480,
@@ -1267,6 +1317,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 490,
@@ -1292,6 +1343,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 500,
@@ -1317,6 +1369,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 510,
@@ -1342,6 +1395,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 520,
@@ -1367,6 +1421,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 530,
@@ -1392,6 +1447,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 540,
@@ -1417,6 +1473,7 @@
     0,
     0
    ],
+   "dow2Field": "plate",
    "keepBase": false,
    "enabled": true,
    "order": 550,
@@ -1442,6 +1499,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 560,
@@ -1467,6 +1525,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 570,
@@ -1492,6 +1551,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 580,
@@ -1517,6 +1577,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 590,
@@ -1542,6 +1603,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 600,
@@ -1567,6 +1629,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 610,
@@ -1592,6 +1655,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 620,
@@ -1617,6 +1681,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 630,
@@ -1642,6 +1707,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 640,
@@ -1667,6 +1733,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 650,
@@ -1692,6 +1759,7 @@
     0,
     0
    ],
+   "dow2Field": "whole",
    "keepBase": false,
    "enabled": true,
    "order": 660,
@@ -1717,6 +1785,7 @@
     0,
     0
    ],
+   "dow2Field": "whole",
    "keepBase": false,
    "enabled": true,
    "order": 670,
@@ -1742,6 +1811,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": false,
    "order": 680,
@@ -1767,6 +1837,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": true,
    "enabled": true,
    "order": 690,
@@ -1792,6 +1863,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": true,
    "enabled": true,
    "order": 700,
@@ -1817,6 +1889,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": true,
    "enabled": true,
    "order": 710,
@@ -1842,6 +1915,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 720,
@@ -1867,6 +1941,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 730,
@@ -1892,6 +1967,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 740,
@@ -1917,6 +1993,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 750,
@@ -1942,6 +2019,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 760,
@@ -1967,6 +2045,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 770,
@@ -1992,6 +2071,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 780,
@@ -2017,6 +2097,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 790,
@@ -2042,6 +2123,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 800,
@@ -2067,6 +2149,7 @@
     0,
     0
    ],
+   "dow2Field": "legion",
    "keepBase": false,
    "enabled": true,
    "order": 810,

@@ -253,6 +253,8 @@ namespace TitusDropsIn
             if (!r || r.Bones == null || r.Bones.Count == 0) { Plugin.Log.LogWarning("Dow2Animator: " + rig.name + " has no Dow2Rig bones"); return null; }
             var an = rig.GetComponent<Dow2Animator>();
             if (!an) an = rig.AddComponent<Dow2Animator>();
+            var bones = rig.GetComponent<Dow2Rig>();
+            if (bones) { bones.EnsureBones(); Tread.On(rig, n => bones.Bones.TryGetValue(n, out var t) ? t : null); }
             try { an.Init(r, body); an.PoseFirst(); }
             catch (Exception e) { Plugin.Log.LogWarning("Dow2Animator: " + e); }
             return an;
@@ -565,7 +567,6 @@ namespace TitusDropsIn
             upper = null; full = null; pivot = null;
             BeginFade(0.3f, false);
         }
-        public string ProfileName => prof != null ? Named.FirstOrDefault(kv => kv.Value == prof).Key : null;
 
         /// <summary>This rig's own timing of an action (its profile first): seconds it lasts, and seconds to its blow (-1: none).</summary>
         public float LengthOf(string key, float speed = 1f)

@@ -120,7 +120,11 @@
   "paintPrimary",
   "paintSecondary",
   "paintDecal",
-  "paintDecalTint"
+  "paintDecalTint",
+  "lowVoice",
+  "teleporterVoice",
+  "teleporterDoneVoice",
+  "paintBadge"
  ],
  "rows": [
   {
@@ -221,7 +225,7 @@
    "spawnVoice": "VO_SPOTTED_TYR",
    "hurtVoice": "VO_HIT",
    "deathVoice": "VO_INCAP",
-   "killVoice": "VO_KILLED_TYR",
+   "killVoice": "VO_KILLED_XENOS",
    "lod": 1,
    "heavyBolterModel": "wpn_bolter_heavy_01",
    "heavyBolterExclude": "rb_,_dropped,cartridge,flame,shells,tube_connector,mag_spawn",
@@ -245,9 +249,9 @@
    "plasmaAimClip": "tacticus_sht11_shoot_aim_intercessor",
    "plasmaHoldClip": "tacticus_wpn210_blind_idle_intercessor",
    "paintPrimary": [
-    24,
-    54,
-    128
+    76,
+    92,
+    108
    ],
    "paintSecondary": [
     178,
@@ -259,7 +263,11 @@
     232,
     232,
     236
-   ]
+   ],
+   "lowVoice": "VO_LOW_HEALTH",
+   "teleporterVoice": "VO_TELEPORTER",
+   "teleporterDoneVoice": "VO_TELEPORTER_DONE",
+   "paintBadge": "art/badges/units/sm_ultramarines.dds"
   }
  ]
 }
